@@ -552,7 +552,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '29 Nov 2026 16:58 WIB';
+var DATA_VER = '30 Nov 2026 16:15 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -1616,7 +1616,7 @@ function buildMonthlyTrendTable(container) {
 </script>
 
 <script>
-// Trip per Hari & Tujuan (toggle DK/LK) — matriks Tujuan (jalur) × Tanggal, isi = jumlah trip (LC unik).
+// Trip per Hari & Tujuan (toggle DK/LK/Semua) — matriks Tujuan (jalur) × Tanggal, isi = jumlah trip (LC unik).
 // Pakai aturan sama dgn tabel Trip DK & LK: effectiveSA (LK tanpa jalur = DK) + type armada dinormalisasi.
 // Ikut filter site/BU & date picker (rows = filtered di renderDetail). Pill type armada = filter lokal panel.
 var LK_DEST_CTX = { rows: [], dates: [] };
@@ -1631,16 +1631,17 @@ function renderLkDestPanel() {
   if (!el) return;
   var DOW = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
   var esc = function(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); };
-  var saSel = LK_DEST_STATE.sa === 'DK' ? 'DK' : 'LK';
-  var saName = saSel === 'DK' ? 'Dalam Kota' : 'Luar Kota';
+  var saSel = (LK_DEST_STATE.sa === 'DK' || LK_DEST_STATE.sa === 'ALL') ? LK_DEST_STATE.sa : 'LK';
+  var saName = saSel === 'DK' ? 'Dalam Kota' : (saSel === 'LK' ? 'Luar Kota' : 'Dalam &amp; Luar Kota');
   var dates = LK_DEST_CTX.dates;
-  var all = LK_DEST_CTX.rows.filter(function(r){ return (effectiveSA(r) === 'LUAR KOTA') === (saSel === 'LK'); });
+  var saOf = function(r){ return effectiveSA(r) === 'LUAR KOTA' ? 'LK' : 'DK'; };
+  var all = LK_DEST_CTX.rows.filter(function(r){ return saSel === 'ALL' || saOf(r) === saSel; });
   var jl = function(r){ return (!r.jalur || r.jalur === '#N/A') ? '(tanpa jalur)' : r.jalur; };
   function saBtn(code, label) {
     var on = saSel === code;
     return '<button onclick="setLkDestSA(\''+code+'\')" style="padding:5px 14px;font-size:11px;font-weight:700;border:none;cursor:pointer;background:'+(on?'#1a1d23':'transparent')+';color:'+(on?'#fff':'var(--t2)')+'">'+label+'</button>';
   }
-  var saToggle = '<span style="display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden">' + saBtn('DK','Dalam Kota') + saBtn('LK','Luar Kota') + '</span>';
+  var saToggle = '<span style="display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden">' + saBtn('ALL','Semua') + saBtn('DK','Dalam Kota') + saBtn('LK','Luar Kota') + '</span>';
   var head = '<div class="ph"><span style="display:flex;align-items:center;gap:12px"><h3>Trip per Hari &amp; Tujuan &mdash; ' + saName + '</h3>' + saToggle + '</span><span class="tag">jumlah trip (LC unik) &middot; ikut filter site &amp; periode</span></div>';
   if (!all.length || !dates.length) { el.innerHTML = head + '<p style="color:var(--t3);font-size:12px;padding:14px 16px">Tidak ada trip ' + saName + ' di periode/site ini.</p>'; return; }
 
@@ -1677,15 +1678,21 @@ function renderLkDestPanel() {
   var rows = sel === 'ALL' ? all : all.filter(function(r){ return normalizeArmadaTypeForRow(r) === sel; });
   var dIdx = {}; dates.forEach(function(d,i){ dIdx[d] = i; });
   var dest = {}, dayTot = dates.map(function(){ return new Set(); }), grand = new Set();
+  // mode Semua: subtotal DK & LK per hari + tujuan dikunci per SA (DK dulu, lalu LK)
+  var saTot = { DK: { day: dates.map(function(){ return new Set(); }), all: new Set() }, LK: { day: dates.map(function(){ return new Set(); }), all: new Set() } };
   rows.forEach(function(r) {
     var i = dIdx[r.date]; if (i === undefined) return;
-    var j = jl(r);
-    var o = dest[j] || (dest[j] = { lc: new Set(), days: dates.map(function(){ return {}; }) });
+    var sa = saOf(r);
+    var j = saSel === 'ALL' ? sa + '|' + jl(r) : jl(r);
+    var o = dest[j] || (dest[j] = { lc: new Set(), days: dates.map(function(){ return {}; }), sa: sa, name: jl(r) });
     var cell = o.days[i], t = normalizeArmadaTypeForRow(r);
     (cell[t] = cell[t] || new Set()).add(r.lc);
     o.lc.add(r.lc); dayTot[i].add(r.lc); grand.add(r.lc);
+    saTot[sa].day[i].add(r.lc); saTot[sa].all.add(r.lc);
   });
-  var destNames = Object.keys(dest).sort(function(a,b){ return dest[b].lc.size - dest[a].lc.size || a.localeCompare(b); });
+  var destNames = Object.keys(dest).sort(function(a,b){
+    if (saSel === 'ALL' && dest[a].sa !== dest[b].sa) return dest[a].sa === 'DK' ? -1 : 1;
+    return dest[b].lc.size - dest[a].lc.size || dest[a].name.localeCompare(dest[b].name); });
   var cellN = function(c){ var u = new Set(); Object.keys(c).forEach(function(t){ c[t].forEach(function(x){ u.add(x); }); }); return u.size; };
   var maxCell = 1;
   destNames.forEach(function(n){ dest[n].days.forEach(function(c){ maxCell = Math.max(maxCell, cellN(c)); }); });
@@ -1700,25 +1707,35 @@ function renderLkDestPanel() {
     + '<th style="'+th+';background:var(--white);color:var(--t2);padding:4px 8px">TOTAL</th><th style="'+th+';background:var(--white);color:var(--t2);padding:4px 8px">/HARI</th></tr></thead><tbody>';
   var nDays = dates.length;
   // baris total
-  html += '<tr><td style="'+stickL+'font-weight:700;padding:5px 12px 5px 0;border-bottom:1px solid var(--border)">Total Trip '+saSel+'</td>'
+  html += '<tr><td style="'+stickL+'font-weight:700;padding:5px 12px 5px 0;border-bottom:1px solid var(--border)">Total Trip '+(saSel==='ALL'?'DK + LK':saSel)+'</td>'
     + dayTot.map(function(set,i){ return '<td style="text-align:center;font-weight:700;padding:5px 0;border-bottom:1px solid var(--border);background:'+(off[i]?'var(--bg)':'transparent')+'" title="'+lbl(dates[i])+': '+set.size+' trip">'+(set.size||'<span style="color:var(--border)">&middot;</span>')+'</td>'; }).join('')
     + '<td style="text-align:center;font-weight:700;padding:5px 8px;border-bottom:1px solid var(--border)">'+grand.size.toLocaleString('id-ID')+'</td>'
     + '<td style="text-align:center;font-weight:700;padding:5px 8px;border-bottom:1px solid var(--border)">'+(grand.size/nDays).toLocaleString('id-ID',{maximumFractionDigits:1})+'</td></tr>';
+  var saBadge = function(sa){ return '<span style="display:inline-block;font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:6px;background:'+(sa==='DK'?'#e0edff':'#fdeedc')+';color:'+(sa==='DK'?'#1a56c4':'#b45309')+'">'+sa+'</span>'; };
+  var subRow = function(sa){
+    var t = saTot[sa];
+    return '<tr><td style="'+stickL+'font-weight:600;padding:4px 12px 4px 0;border-bottom:1px solid var(--border);color:var(--t2)">'+saBadge(sa)+'Subtotal '+(sa==='DK'?'Dalam Kota':'Luar Kota')+'</td>'
+      + t.day.map(function(set,i){ return '<td style="text-align:center;font-weight:600;padding:4px 0;border-bottom:1px solid var(--border);color:var(--t2);background:'+(off[i]?'var(--bg)':'transparent')+'" title="'+lbl(dates[i])+': '+set.size+' trip '+sa+'">'+(set.size||'<span style="color:var(--border)">&middot;</span>')+'</td>'; }).join('')
+      + '<td style="text-align:center;font-weight:600;padding:4px 8px;border-bottom:1px solid var(--border)">'+t.all.size.toLocaleString('id-ID')+'</td>'
+      + '<td style="text-align:center;font-weight:600;padding:4px 8px;border-bottom:1px solid var(--border);color:var(--t2)">'+(t.all.size/nDays).toLocaleString('id-ID',{maximumFractionDigits:1})+'</td></tr>';
+  };
+  var lastSa = null;
   destNames.forEach(function(n) {
     var o = dest[n];
-    html += '<tr><td style="'+stickL+'padding:3px 12px 3px 0;white-space:nowrap;color:var(--t2)">'+esc(n)+'</td>'
+    if (saSel === 'ALL' && o.sa !== lastSa) { html += subRow(o.sa); lastSa = o.sa; }
+    html += '<tr><td style="'+stickL+'padding:3px 12px 3px 0;white-space:nowrap;color:var(--t2)">'+(saSel==='ALL'?saBadge(o.sa):'')+esc(o.name)+'</td>'
       + o.days.map(function(c,i){
           var v = cellN(c);
           if (!v) return '<td style="text-align:center;padding:2px;background:'+(off[i]?'var(--bg)':'transparent')+'"></td>';
           var br = Object.keys(c).sort(function(a,b){ return c[b].size - c[a].size; }).map(function(t){ return t+' '+c[t].size; }).join(', ');
           var a = 0.15 + 0.75 * (v / maxCell);
-          return '<td style="text-align:center;padding:2px"><div title="'+esc(n)+' &middot; '+lbl(dates[i])+': '+v+' trip ('+esc(br)+')" style="min-width:24px;height:22px;line-height:22px;border-radius:5px;font-size:11px;font-weight:600;background:rgba(26,115,232,'+a.toFixed(2)+');color:'+(a>0.55?'#fff':'#1a1d23')+'">'+v+'</div></td>';
+          return '<td style="text-align:center;padding:2px"><div title="'+esc(o.name)+' &middot; '+lbl(dates[i])+': '+v+' trip ('+esc(br)+')" style="min-width:24px;height:22px;line-height:22px;border-radius:5px;font-size:11px;font-weight:600;background:rgba(26,115,232,'+a.toFixed(2)+');color:'+(a>0.55?'#fff':'#1a1d23')+'">'+v+'</div></td>';
         }).join('')
       + '<td style="text-align:center;font-weight:700;padding:3px 8px">'+o.lc.size+'</td>'
       + '<td style="text-align:center;padding:3px 8px;color:var(--t2)">'+(o.lc.size/nDays).toLocaleString('id-ID',{maximumFractionDigits:1})+'</td></tr>';
   });
   html += '</tbody></table></div>';
-  var note = '<div style="font-size:11px;color:#888;padding:6px 16px 10px">Hover kotak buat lihat breakdown type armada &middot; kolom abu = Minggu/libur &middot; aturan sama dgn tabel Trip DK &amp; LK (LK tanpa jalur dihitung DK, tampil sbg &quot;(tanpa jalur)&quot;) &middot; Type Delivery &amp; Type Armada = filter lokal panel &middot; 1 trip multi-tujuan muncul di tiap tujuannya, baris Total = trip unik &middot; /Hari = total &divide; jumlah hari periode</div>';
+  var note = '<div style="font-size:11px;color:#888;padding:6px 16px 10px">Hover kotak buat lihat breakdown type armada &middot; kolom abu = Minggu/libur &middot; aturan sama dgn tabel Trip DK &amp; LK (LK tanpa jalur dihitung DK, tampil sbg &quot;(tanpa jalur)&quot;) &middot; Type Delivery &amp; Type Armada = filter lokal panel &middot; 1 trip multi-tujuan muncul di tiap tujuannya, baris Total = trip unik &middot; mode Semua: tujuan dikelompokkan DK lalu LK dgn subtotal masing-masing &middot; /Hari = total &divide; jumlah hari periode</div>';
   el.innerHTML = head + bar + html + note;
 }
 function renderDetail(results, summary, start, end) {
