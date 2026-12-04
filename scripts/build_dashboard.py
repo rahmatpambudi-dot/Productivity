@@ -589,6 +589,20 @@ def fetch_utilisasi(service, timestamp):
         print(f"  ✗ {UTIL_SHEET_NAME}: not enough rows")
         return [], {}
 
+    # Kolom TANGGAL dibaca sebagai SERIAL NUMBER (nilai asli), bukan teks tampilan —
+    # biar gak rusak kalau format tampilan diganti (mis. jadi "1-Jan" tanpa tahun, Nov 2026).
+    serial_dates = None
+    try:
+        res = service.spreadsheets().values().get(
+            spreadsheetId=SPREADSHEET_ID,
+            range=f"'{UTIL_SHEET_NAME}'!B:B",
+            valueRenderOption="UNFORMATTED_VALUE",
+            dateTimeRenderOption="SERIAL_NUMBER",
+        ).execute()
+        serial_dates = res.get("values", [])
+    except Exception as e:
+        print(f"  ⚠ {UTIL_SHEET_NAME}: gagal ambil serial tanggal ({e}) — fallback ke teks")
+
     # Row 0 = group headers, Row 1 = sub-col headers, data starts row 2
     # But fetch_sheet already consumed row[0] as headers and rows[1:] as data
     # So raw["data"][0] is actually the sub-header row, data starts raw["data"][1]
@@ -631,10 +645,17 @@ def fetch_utilisasi(service, timestamp):
     bad_date_samples = []
 
     util_rows = []
-    for r in data_rows:
+    for i, r in enumerate(data_rows):
         site = cell(r, IDX['site'])
         raw_date = cell(r, IDX['date'])
-        date = parse_date_str(raw_date)
+        date = None
+        # data_rows[i] = baris sheet ke-(i+3) → index serial_dates i+2 (baris 1 grup header, baris 2 sub-header)
+        if serial_dates is not None and i + 2 < len(serial_dates) and serial_dates[i + 2]:
+            v = serial_dates[i + 2][0]
+            if isinstance(v, (int, float)) and 40000 < v < 60000:
+                date = (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(v))).strftime("%Y-%m-%d")
+        if not date:
+            date = parse_date_str(raw_date)
         if not site:
             skip_no_site += 1
             continue
