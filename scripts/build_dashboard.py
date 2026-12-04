@@ -429,15 +429,31 @@ def map_cols(headers):
         "sla":         find("SLA CHECK IN", "SLA CHECKIN"),
     }
 
+_ID_MONTHS = {
+    'januari':'jan','februari':'feb','maret':'mar','april':'apr','mei':'may','juni':'jun',
+    'juli':'jul','agustus':'aug','september':'sep','oktober':'oct','november':'nov','desember':'dec',
+    'agu':'aug','agt':'aug','okt':'oct','des':'dec','peb':'feb',
+}
+
 def parse_date_str(s):
-    """Normalize date to YYYY-MM-DD string"""
+    """Normalize date to YYYY-MM-DD string (toleran: jam, nama hari, bulan Indonesia, yyyy/mm/dd)"""
     if not s: return None
     s = str(s).strip()
-    for fmt in ("%m/%d/%Y","%d/%m/%Y","%Y-%m-%d","%d-%b-%Y","%d %b %Y","%m/%d/%y","%d/%m/%y"):
+    if not s: return None
+    # buang jam di belakang: "11/29/2026 0:00:00", "2026-11-29T00:00:00", "29/11/2026 07.00"
+    s = re.split(r"[ T]\d{1,2}[:.]\d{2}", s)[0].strip()
+    # buang nama hari di depan: "Sabtu, 29 Nov 2026" / "Sat, 29 Nov 2026"
+    s = re.sub(r"^[A-Za-z]+,\s*", "", s)
+    # bulan Indonesia -> Inggris
+    def _mon(m):
+        w = m.group(0); return _ID_MONTHS.get(w.lower(), w)
+    s = re.sub(r"[A-Za-z]+", _mon, s)
+    for fmt in ("%m/%d/%Y","%d/%m/%Y","%Y-%m-%d","%Y/%m/%d","%d-%b-%Y","%d %b %Y","%d %B %Y",
+                "%d-%B-%Y","%d-%b-%y","%d %b %y","%b %d, %Y","%B %d, %Y","%d.%m.%Y","%m/%d/%y","%d/%m/%y"):
         try:
             return datetime.datetime.strptime(s, fmt).strftime("%Y-%m-%d")
         except: pass
-    m = re.match(r"^(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})$", s)
+    m = re.match(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$", s)
     if m:
         p1, p2, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if year < 100: year += 2000
@@ -448,7 +464,7 @@ def parse_date_str(s):
             try: return datetime.date(year, p2, p1).strftime("%Y-%m-%d")
             except: pass
     try:
-        n = int(s)
+        n = int(float(s.replace(",", ".")))
         if 40000 < n < 60000:
             d = datetime.date(1899, 12, 30) + datetime.timedelta(days=n)
             return d.strftime("%Y-%m-%d")
@@ -608,11 +624,23 @@ def fetch_utilisasi(service, timestamp):
 
     debug_util = {"sub_headers": sub_headers}
 
+    # contoh mentah Site/Tanggal — biar kalau format sheet berubah langsung keliatan di data_monthly._debug_util
+    debug_util["raw_samples"] = [[cell(r, IDX['site']), cell(r, IDX['date'])] for r in data_rows[:5]] + \
+                                [[cell(r, IDX['site']), cell(r, IDX['date'])] for r in data_rows[-5:]]
+    skip_no_site = skip_bad_date = 0
+    bad_date_samples = []
+
     util_rows = []
     for r in data_rows:
         site = cell(r, IDX['site'])
-        date = parse_date_str(cell(r, IDX['date']))
-        if not site or not date:
+        raw_date = cell(r, IDX['date'])
+        date = parse_date_str(raw_date)
+        if not site:
+            skip_no_site += 1
+            continue
+        if not date:
+            skip_bad_date += 1
+            if len(bad_date_samples) < 10: bad_date_samples.append([site, raw_date])
             continue
 
         drv_plan      = to_num(cell(r, IDX['drv_plan']))
@@ -647,7 +675,17 @@ def fetch_utilisasi(service, timestamp):
             'arm_idle':   arm_idle,
         })
 
-    print(f"  ✓ {UTIL_SHEET_NAME}: {len(util_rows)} rows")
+    debug_util.update({"data_rows": len(data_rows), "parsed": len(util_rows),
+                       "skip_no_site": skip_no_site, "skip_bad_date": skip_bad_date,
+                       "bad_date_samples": bad_date_samples})
+    print(f"  ✓ {UTIL_SHEET_NAME}: {len(util_rows)} rows "
+          f"(dari {len(data_rows)} baris; skip site kosong={skip_no_site}, tanggal gagal parse={skip_bad_date})")
+    if bad_date_samples:
+        print(f"  ⚠ contoh tanggal gagal parse: {bad_date_samples[:5]}")
+    if data_rows and len(util_rows) < 0.5 * len(data_rows):
+        # Guard: jangan diam-diam publish dashboard dengan AVL/UTL kosong
+        raise RuntimeError(f"Utilisasi: cuma {len(util_rows)}/{len(data_rows)} baris kebaca — "
+                           f"cek format kolom Site/TANGGAL. Contoh: {debug_util['raw_samples'][:3]} / {bad_date_samples[:3]}")
     return util_rows, debug_util
 
 
