@@ -2560,6 +2560,24 @@ function filterUtilRows(start, end, site) {
   return {rows: rows, allRows: allRows, rawRows: rows};
 }
 
+// Pecah idle armada (unit-hari) jadi Sen–Jum vs Sabtu dari armIdleByDate (hari kerja saja).
+// Rata2 per hari dibulatkan ke unit utuh; <1 ditampilkan "<1". satShare = porsi idle Sabtu (%).
+function idleSplit(u) {
+  if (!u || !u.armIdleByDate) return null;
+  var s = { wkTot:0, wkDays:0, satTot:0, satDays:0 };
+  Object.keys(u.armIdleByDate).forEach(function(d) {
+    var v = u.armIdleByDate[d] || 0;
+    if (new Date(d + 'T00:00:00').getDay() === 6) { s.satTot += v; s.satDays++; } else { s.wkTot += v; s.wkDays++; }
+  });
+  s.tot = s.wkTot + s.satTot;
+  s.wkAvg  = s.wkDays  ? s.wkTot  / s.wkDays  : null;
+  s.satAvg = s.satDays ? s.satTot / s.satDays : null;
+  s.satShare = s.tot > 0 ? s.satTot / s.tot * 100 : 0;
+  return s;
+}
+const IDLE_SPLIT_MIN = 5; // total idle < 5 unit-hari → format lama (rata2 + total), biar gak muncul "100% Sabtu" dari 2 unit
+function idleAvgTxt(v) { return v == null ? '—' : (v <= 0 ? '0' : (v < 1 ? '&lt;1' : '±' + Math.round(v).toLocaleString('id-ID'))); } // rata2 < 1 → "<1" (bukan dibulatkan ke ±1)
+
 function computeUtil(rows, allRows, site, rawRows) {
   if(!rows.length) return null;
   var drvPlan=0, drvAkt=0, astPlan=0, astAkt=0;
@@ -6686,6 +6704,10 @@ function openPresentation() {
       var hk = uCorp.armActDayCnt || 0;
       var pd = hk>0 ? Math.round(uCorp.armIdleTot/hk) : null;
       var pctS = uCorp.armIdlePct!=null ? ' ('+uCorp.armIdlePct.toFixed(1).replace('.',',')+'%)' : '';
+      var sp = idleSplit(uCorp);
+      if(sp && sp.satDays && sp.wkDays && tot>=IDLE_SPLIT_MIN)   // pecah Sabtu vs Sen–Jum biar rata2 gak menyesatkan
+        return '<div class="prs-idle">Idle Sabtu <b>'+idleAvgTxt(sp.satAvg)+'</b> · Sen–Jum <b>'+idleAvgTxt(sp.wkAvg)+'</b> unit/hari</div>'
+          +'<div class="prs-idle-sub">total '+tot.toLocaleString('id-ID')+' unit-hari / '+hk+' hari kerja'+pctS+(bus.length?' ('+bus.join(', ')+')':'')+'</div>';
       return '<div class="prs-idle">Idle <b>'+(pd>=1?'±'+pd.toLocaleString('id-ID'):'&lt;1')+' unit/hari</b>'+pctS+'</div>'
         +'<div class="prs-idle-sub">total '+tot.toLocaleString('id-ID')+' unit-hari / '+hk+' hari kerja'+(bus.length?' ('+bus.join(', ')+')':'')+'</div>';
     }
@@ -6926,6 +6948,22 @@ function openPresentation() {
       if(days.length){
         var f=days[0], l=days[days.length-1];
         rng = f===l ? dd(f)+' '+MN[+f.slice(5,7)-1] : (f.slice(0,7)===l.slice(0,7) ? dd(f)+'–'+dd(l)+' '+MN[+l.slice(5,7)-1] : dd(f)+' '+MN[+f.slice(5,7)-1]+'–'+dd(l)+' '+MN[+l.slice(5,7)-1]);
+      }
+      // Format baru: total unit-hari → di mana numpuknya (Sabtu vs Sen–Jum) → jenis armada. Tanpa "x hari kerja (rentang)".
+      var sp=idleSplit(uc), totI=Math.round(uc.armIdleTot);
+      if(sp && sp.satDays && sp.wkDays && totI>=IDLE_SPLIT_MIN){
+        var satI=Math.round(sp.satTot), wkI=totI-satI, shr=Math.round(sp.satShare);
+        // "xx% di hari Sabtu" cuma kalau ≥60% idle numpuk di Sabtu. Gak ada versi "% di Sen–Jum": hari Sen–Jum 5x lebih banyak, porsinya bias.
+        var lead = shr>=60 ? ', <b>'+shr+'% di hari Sabtu</b>' : '';
+        var line='<b>Idle Armada</b>: total '+totI.toLocaleString('id-ID')+' unit-hari'+(bus.length?' ('+bus.join(', ')+')':'')+lead
+          +'. Sabtu <b>'+idleAvgTxt(sp.satAvg)+' unit/hari</b> ('+satI.toLocaleString('id-ID')+' unit-hari / '+sp.satDays+' hari)'
+          +', Sen–Jum <b>'+idleAvgTxt(sp.wkAvg)+' unit/hari</b> ('+wkI.toLocaleString('id-ID')+' unit-hari / '+sp.wkDays+' hari)';
+        // Jenis armada: kalau kategori Sabtu & Sen–Jum sama (kecil/besar) → 1 daftar dari kelompok idle terbesar; beda → tulis dua-duanya
+        var tS=segTxt(seg.sat,'').replace(/^ /,''), tW=segTxt(seg.wk,'').replace(/^ /,'');
+        function cat(t){ return /^campuran/.test(t)?'mix':(/besar/.test(t)?'besar':'kecil'); }
+        if(tS && tW && cat(tS)===cat(tW)) line+='; '+(satI>=wkI?tS:tW);
+        else if(tS || tW){ var tt=[]; if(tS) tt.push('Sabtu '+tS); if(tW) tt.push('Sen–Jum '+tW); line+='; '+tt.join(', '); }
+        return line+'.';
       }
       return '<b>Idle Armada</b>: <b>'+(c>=1?c.toLocaleString('id-ID'):'&lt;1')+' unit/hari</b>'+(c<1?' (total '+Math.round(uc.armIdleTot).toLocaleString('id-ID')+' unit-hari)':'')+(bus.length?' ('+bus.join(', ')+')':'')
         +(days.length?', '+days.length+' hari kerja ('+rng+')':'')+(types?candLbl+types:'')+'.';
