@@ -339,6 +339,25 @@ body.export-mode #exitExport { display:block; }
       <div class="s-sub-item" id="site-TAMORA_KLS" onclick="setSite('TAMORA_KLS')"><span class="s-sub-dot"></span>KLS</div>
     </div>
   </div>
+  <div class="s-sec">
+    <div class="s-lbl">SDC</div>
+    <div class="s-item parent" id="sdc-ALL" onclick="openSDC('ALL')">
+      <span style="display:flex;align-items:center;gap:0"><span class="s-dot" style="background:#0d9488"></span>SDC Timur</span>
+      <span class="s-chevron" id="chv-grp-sdc">▼</span>
+    </div>
+    <div class="s-group collapsed" id="grp-sdc">
+      <div class="s-sub-item" id="sdc-MANADO" onclick="openSDC('MANADO')"><span class="s-sub-dot"></span>Manado</div>
+      <div class="s-sub-item" id="sdc-PALU" onclick="openSDC('PALU')"><span class="s-sub-dot"></span>Palu</div>
+      <div class="s-sub-item" id="sdc-KENDARI" onclick="openSDC('KENDARI')"><span class="s-sub-dot"></span>Kendari</div>
+      <div class="s-sub-item" id="sdc-AMBON" onclick="openSDC('AMBON')"><span class="s-sub-dot"></span>Ambon</div>
+      <div class="s-sub-item" id="sdc-TERNATE" onclick="openSDC('TERNATE')"><span class="s-sub-dot"></span>Ternate</div>
+      <div class="s-sub-item" id="sdc-ABEPURA" onclick="openSDC('ABEPURA')"><span class="s-sub-dot"></span>Abepura</div>
+      <div class="s-sub-item" id="sdc-SORONG" onclick="openSDC('SORONG')"><span class="s-sub-dot"></span>Sorong</div>
+      <div class="s-sub-item" id="sdc-LOMBOK" onclick="openSDC('LOMBOK')"><span class="s-sub-dot"></span>Lombok</div>
+      <div class="s-sub-item" id="sdc-KUPANG" onclick="openSDC('KUPANG')"><span class="s-sub-dot"></span>Kupang</div>
+    </div>
+  </div>
+  <div style="flex:0 0 64px"></div>
 </aside>
 
 <div class="main">
@@ -552,7 +571,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '23 Dec 2026 15:28 WIB';
+var DATA_VER = '23 Dec 2026 15:55 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -7392,6 +7411,219 @@ function renderRitTypePanel(start, end) {
   if (slot) { slot.innerHTML = ''; slot.appendChild(div); } else host.appendChild(div);
 }
 
+</script>
+<script>
+// ══ SDC TIMUR ═══════════════════════════════════════════════════
+// View terpisah: data sendiri (data_SDC_TIMUR.json dari scripts/sdc_timur.py), TIDAK masuk ke angka NDC/RDC.
+// Hari operasional 7 hari (Minggu & libur dihitung). Avl & MPP = estimasi. Total = total-to-total.
+var SDC_DATA = null, SDC_ERR = null, SDC_LOADING = null, SDC_SITE = 'ALL', SDC_JUMP = '';
+var SDC_LBL = { ALL:'Semua SDC Timur', MANADO:'Manado', PALU:'Palu', KENDARI:'Kendari', AMBON:'Ambon', TERNATE:'Ternate', ABEPURA:'Abepura', SORONG:'Sorong', LOMBOK:'Lombok', KUPANG:'Kupang' };
+
+function sdcLoad() {
+  if (SDC_LOADING) return SDC_LOADING;
+  SDC_ERR = null;
+  SDC_LOADING = fetch('data_SDC_TIMUR.json?v=' + dataVer()).then(function(r) {
+    if (!r.ok) throw new Error('data_SDC_TIMUR.json belum ada');
+    return r.json();
+  }).then(function(j) {
+    j.dates = [];
+    for (var i = 0; i < j.days; i++) { var d = new Date(j.date0 + 'T00:00:00'); d.setDate(d.getDate() + i); j.dates.push(localISO(d)); }
+    j.sun = j.dates.map(function(x){ return new Date(x + 'T00:00:00').getDay() === 0; });
+    j.day = j.sites.map(function(){ return {}; });
+    j.daily.forEach(function(r) { var o = {}; j.keys.forEach(function(k, i){ o[k] = r[i + 2]; }); j.day[r[0]][r[1]] = o; });
+    SDC_DATA = j;
+  }).catch(function(e) { SDC_ERR = e.message; }).then(function() { SDC_LOADING = null; if (currentNav === 'sdc') render(); });
+  return SDC_LOADING;
+}
+
+function openSDC(site) {
+  SDC_SITE = site; currentNav = 'sdc'; SDC_JUMP = '';
+  render();
+}
+function sdcSidebar(on) {
+  ['siteSelect', 'btnFM'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = on ? 'none' : ''; });
+  var g = document.getElementById('grp-sdc'), c = document.getElementById('chv-grp-sdc');
+  if (on) {
+    document.querySelectorAll('.s-item, .s-sub-item').forEach(function(el){ el.classList.remove('active'); });
+    var a = document.getElementById('sdc-' + SDC_SITE); if (a) a.classList.add('active');
+    if (g) { g.classList.add('expanded'); g.classList.remove('collapsed'); } if (c) c.classList.add('open');
+  } else document.querySelectorAll('[id^=sdc-]').forEach(function(el){ el.classList.remove('active'); });
+}
+
+// Agregat total-to-total. sites = index site, a..b = index hari (inklusif)
+function sdcAgg(sites, a, b) {
+  var D = SDC_DATA, z = { asset:0, na:0, idle:0, util:0, rit:0, unit:0, mpN:0, mpD:0, any:false };
+  D.keys.forEach(function(k){ z[k] = 0; });
+  var mp0 = D.dates.indexOf(D.mpp_start);
+  sites.forEach(function(s) {
+    var m = D.sites[s]; if (!m.last) return;
+    var lastI = D.dates.indexOf(m.last), startI = D.dates.indexOf(m.start), e = Math.min(b, lastI);
+    for (var i = a; i <= e; i++) {
+      var o = D.day[s][i];
+      if (o) { z.any = true; D.keys.forEach(function(k){ z[k] += o[k]; }); }
+      if (i >= mp0 && i >= startI) { if (o) z.mpN += o.mp; if (!D.sun[i]) z.mpD += m.roster; }
+    }
+    D.fleet.forEach(function(f) {
+      if (f.s !== s) return;
+      for (var i = a; i <= e; i++) {
+        var c = f.d[i]; if (c === '.') continue;
+        z.asset++;
+        if (c === 'N') z.na++; else if (c === 'I') z.idle++; else { z.util++; z.rit += +c; }
+      }
+      if (e >= a && f.d[e] !== '.') z.unit++;
+    });
+  });
+  var q = function(x, y, m){ return y > 0 ? x / y * (m || 1) : null; };
+  z.ritase = q(z.rit, z.util); z.utl = q(z.util, z.asset - z.na, 100); z.avl = q(z.asset - z.na, z.asset, 100);
+  z.olf = q(z.ol, z.oc, 100); z.doTrip = q(z.cd, z.ct); z.dpTrip = q(z.cp, z.ct); z.sla = q(z.sh, z.sh + z.sm, 100);
+  z.mpp = q(z.mpN, z.mpD, 100); z.trip = z.ti + z.te; z.ext = q(z.te, z.trip, 100); z.ujpPct = q(z.un, z.ti, 100); z.DO = z.dc + z.ds + z['do'];
+  return z;
+}
+
+function renderSDC() {
+  sdcSidebar(true);
+  Object.values(charts).forEach(function(c){ try { c.destroy(); } catch (e) {} }); charts = {};
+  var host = document.getElementById('content'), title = document.getElementById('topTitle');
+  title.textContent = 'SDC Timur — ' + SDC_LBL[SDC_SITE];
+  if (!SDC_DATA) {
+    if (SDC_ERR) { host.innerHTML = '<div class="loading"><p style="color:var(--red)">⚠ ' + SDC_ERR + '</p><button class="btn-apply" onclick="SDC_ERR=null;render()">Coba lagi</button></div>'; return; }
+    host.innerHTML = '<div class="loading"><div class="spinner"></div><p>Memuat data SDC Timur...</p></div>'; sdcLoad(); return;
+  }
+  var D = SDC_DATA, last = D.dates[D.days - 1], R = getRange();
+  // Periode di luar data SDC (mis. default dashboard) → pindah ke bulan terakhir yg ada datanya
+  if (!R.start || !R.end || R.end < D.date0 || R.start > last) {
+    var y = +last.slice(0,4), m = +last.slice(5,7);
+    document.getElementById('startDate').value = last.slice(0,8) + '01';
+    document.getElementById('endDate').value = last.slice(0,8) + String(new Date(y, m, 0).getDate()).padStart(2,'0');
+    syncMonBar(); SDC_JUMP = 'Periode sebelumnya di luar data SDC Timur, jadi dipindah ke bulan terakhir yang ada datanya.'; R = getRange();
+  }
+  var a = R.start <= D.date0 ? 0 : D.dates.indexOf(R.start), b = R.end >= last ? D.days - 1 : D.dates.indexOf(R.end);
+  var fmtD = function(x, o){ return new Date(x + 'T00:00:00').toLocaleDateString('id-ID', o || { day:'2-digit', month:'short', year:'numeric' }); };
+  title.textContent = 'SDC Timur · ' + SDC_LBL[SDC_SITE] + ' — ' + fmtD(D.dates[a]) + ' s/d ' + fmtD(D.dates[b]);
+  var all = D.sites.map(function(_, i){ return i; });
+  var sel = SDC_SITE === 'ALL' ? all : [D.sites.findIndex(function(s){ return s.key === SDC_SITE; })];
+  var n = function(v, d){ return v == null || isNaN(v) ? '—' : v.toLocaleString('id-ID', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+  var p = function(v, d){ return v == null ? '—' : n(v, d == null ? 1 : d) + '%'; };
+  var est = ' <span class="bm" title="Dihitung dari Master Asset / SOKEN × LC, bukan absensi atau status servis harian">Estimasi</span>';
+  var T = sdcAgg(sel, a, b);
+
+  var h = '';
+  if (SDC_JUMP) h += '<div class="panel" style="margin-bottom:14px;padding:10px 16px;font-size:12px;color:var(--t2)">' + SDC_JUMP + '</div>';
+  if (!T.any) { host.innerHTML = h + '<div class="panel" style="padding:30px;text-align:center;color:var(--t2)">Belum ada data ' + SDC_LBL[SDC_SITE] + ' di periode ini.</div>'; return; }
+
+  // KPI
+  var card = function(l, v, s, cls){ return '<div class="kpi ' + (cls || '') + '"><div class="lbl"><span>' + l + '</span></div><div class="val">' + v + '</div><div class="sub">' + s + '</div></div>'; };
+  h += '<div class="kpi-row">'
+    + card('Ritase', n(T.ritase, 2), n(T.rit) + ' trip ÷ ' + n(T.util) + ' nopol-hari', 'kpi-green')
+    + card('Utilisasi Armada', p(T.utl), 'Util ÷ Avail · ' + n(T.unit) + ' unit', 'kpi-green')
+    + card('Availability Armada' + est, p(T.avl), 'NA = idle ≥ ' + D.long_idle + ' hari')
+    + card('OLF Store', p(T.olf), 'Armada internal', 'kpi-green')
+    + card('On Time Fleet Fulfillment', p(T.sla, 2), 'SLA Check In')
+    + card('DO/Trip', n(T.doTrip, 1), 'Customer, internal', 'kpi-blue')
+    + card('DP/Trip', n(T.dpTrip, 1), 'Customer, internal', 'kpi-blue')
+    + card('Total Trip', n(T.trip), n(T.ti) + ' internal · ' + n(T.te) + ' external')
+    + card('Total DO', n(T.DO), n(T.dc) + ' customer · ' + n(T.ds) + ' store')
+    + card('MPP Jalan' + est, p(T.mpp), 'Orang jalan ÷ roster (6 hari/minggu)')
+    + card('UJP Tercatat', T.uj ? 'Rp' + n(T.uj / 1e6, 1) + ' jt' : '—', 'Baru ' + p(T.ujpPct) + ' LC internal terisi')
+    + '</div>';
+
+  // Tabel per site
+  var rowsS = (SDC_SITE === 'ALL' ? all : sel).map(function(s){ return { s: s, z: sdcAgg([s], a, b) }; });
+  var line = function(lbl, z, last_, cls) {
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + lbl + '</td>'
+      + [n(z.unit), n(z.ti), n(z.te), p(z.ext, 0), n(z.ritase, 2), p(z.utl), p(z.avl), p(z.olf), p(z.sla, 1), n(z.doTrip, 1), n(z.dpTrip, 1), p(z.mpp, 0), z.uj ? n(z.uj / 1e6, 1) : '—', p(z.ujpPct, 0), last_]
+        .map(function(v){ return '<td class="num">' + v + '</td>'; }).join('') + '</tr>';
+  };
+  h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Performa per Site</h3><span class="tag">total-to-total · 7 hari operasional</span></div><div class="tw"><table class="dt" id="sdcSiteTbl"><thead><tr><th>Site</th>'
+    + ['Unit','Trip Int','Trip Ext','% Ext','Ritase','Utl','Avl*','OLF Store','OTF','DO/Trip','DP/Trip','MPP*','UJP (jt)','% LC UJP','Data s/d'].map(function(x){ return '<th>' + x + '</th>'; }).join('')
+    + '</tr></thead><tbody>'
+    + rowsS.map(function(r){ var m = D.sites[r.s], late = m.last && m.last < last; return line(SDC_LBL[m.key], r.z, m.last ? '<span' + (late ? ' class="bm"' : '') + '>' + fmtD(m.last, { day:'2-digit', month:'short' }) + '</span>' : '—'); }).join('')
+    + (rowsS.length > 1 ? line('Total', T, '', 'sum') : '') + '</tbody></table></div>'
+    + '<div style="font-size:11px;color:var(--t2);padding:10px 16px">* Avl dan MPP masih estimasi. Servis pendek (di bawah ' + D.long_idle + ' hari) kebaca nganggur, jadi Avl cenderung ketinggian dan Utl kerendahan. MPP = orang jalan ÷ roster SOKEN, bukan aktual ÷ kehadiran seperti NDC/RDC.</div></div>';
+
+  // Trend bulanan
+  h += '<div class="g2"><div class="panel"><div class="ph"><h3>Utilisasi per Bulan</h3><span class="tag">semua bulan</span></div><div class="pb" style="height:230px"><canvas id="sdcUtl"></canvas></div></div>'
+    + '<div class="panel"><div class="ph"><h3>Ritase per Bulan</h3><span class="tag">semua bulan</span></div><div class="pb" style="height:230px"><canvas id="sdcRit"></canvas></div></div>'
+    + '<div class="panel"><div class="ph"><h3>Demand DO per Bulan</h3><span class="tag">customer &amp; store</span></div><div class="pb" style="height:230px"><canvas id="sdcDo"></canvas></div></div>'
+    + '<div class="panel"><div class="ph"><h3>Trip per Bulan</h3><span class="tag">internal &amp; external</span></div><div class="pb" style="height:230px"><canvas id="sdcTrip"></canvas></div></div></div>';
+
+  // Unit nganggur vs external
+  var idleRows = rowsS.map(function(r) {
+    var o = { s:r.s, unit:0, di:0, df:0, doI:0, doF:0, exI:0, exF:0, exDays:0 }, m = D.sites[r.s]; if (!m.last) return o;
+    var e = Math.min(b, D.dates.indexOf(m.last)), F = D.fleet.filter(function(f){ return f.s === r.s; });
+    for (var i = a; i <= e; i++) {
+      var st = F.map(function(f){ return f.d[i]; }).filter(function(c){ return c !== '.'; }); if (!st.length) continue;
+      var idle = st.filter(function(c){ return c === 'I' || c === 'N'; }).length, d = D.day[r.s][i] || { dc:0, ds:0, 'do':0, te:0 }, dd = d.dc + d.ds + d['do'];
+      if (idle) { o.unit += idle; o.di++; o.doI += dd; o.exI += d.te; if (d.te) o.exDays++; } else { o.df++; o.doF += dd; o.exF += d.te; }
+    }
+    return o;
+  });
+  var it = idleRows.reduce(function(x, o){ ['unit','di','df','exDays','exI'].forEach(function(k){ x[k] = (x[k] || 0) + o[k]; }); return x; }, {});
+  h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Unit Nganggur vs Trip External</h3><span class="tag">hari ada unit idle/NA dibanding hari semua unit jalan</span></div><div class="tw"><table class="dt"><thead><tr><th>Site</th>'
+    + ['Unit-hari idle','Hari ada idle','DO/hari: ada idle','DO/hari: full jalan','Ext/hari: ada idle','Ext/hari: full jalan','Hari idle + ada ext'].map(function(x){ return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + idleRows.map(function(o){ return '<tr><td>' + SDC_LBL[D.sites[o.s].key] + '</td>' + [n(o.unit), n(o.di), o.di ? n(o.doI / o.di) : '—', o.df ? n(o.doF / o.df) : '—', o.di ? n(o.exI / o.di, 1) : '—', o.df ? n(o.exF / o.df, 1) : '—', o.di ? n(o.exDays) + ' (' + p(o.exDays / o.di * 100, 0) + ')' : '—'].map(function(v){ return '<td class="num">' + v + '</td>'; }).join('') + '</tr>'; }).join('')
+    + (idleRows.length > 1 ? '<tr class="sum"><td>Total</td><td class="num">' + n(it.unit) + '</td><td class="num">' + n(it.di) + '</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">' + n(it.exDays) + (it.di ? ' (' + p(it.exDays / it.di * 100, 0) + ')' : '') + '</td></tr>' : '')
+    + '</tbody></table></div><div style="font-size:11px;color:var(--t2);padding:10px 16px">DO = DO terkirim, bukan order masuk. Trip external belum tentu bisa ditarik ke internal; cek jenis muatan dan alasan pakai external.</div></div>';
+
+  // Heatmap nopol × hari
+  var F = D.fleet.filter(function(f){ return sel.indexOf(f.s) >= 0; }).map(function(f) {
+    var u = 0, r = 0, av = 0, t = 0;
+    for (var i = a; i <= b; i++) { var c = f.d[i]; if (c === '.') continue; t++; if (c !== 'N') av++; if (c !== 'N' && c !== 'I') { u++; r += +c; } }
+    return { f:f, t:t, utl: av ? u / av * 100 : null, rit: u ? r / u : null };
+  }).filter(function(x){ return x.t; });
+  var idx = []; for (var i = a; i <= b; i++) idx.push(i);
+  var sty = { N:'background:#fecaca;color:#991b1b', I:'background:#fde68a;color:#92400e', '1':'background:#bbf7d0;color:#166534' };
+  var stick = 'position:sticky;left:0;background:#fff;z-index:1;text-align:left;padding:4px 10px;white-space:nowrap;border-right:1px solid var(--border)';
+  h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Status Harian per Nopol</h3><span class="tag">angka = jumlah trip</span></div>'
+    + '<div class="tw"><table id="sdcHeat" style="border-collapse:separate;border-spacing:2px;font-size:10.5px;padding:8px"><thead><tr><th style="' + stick + '">Nopol</th><th style="padding:4px 6px">Utl</th><th style="padding:4px 6px">Ritase</th>'
+    + idx.map(function(i){ return '<th title="' + fmtD(D.dates[i]) + '" style="min-width:22px;font-weight:600;color:' + (D.sun[i] ? 'var(--red)' : 'var(--t2)') + '">' + (+D.dates[i].slice(8)) + (D.dates[i].slice(8) === '01' || i === a ? '<br>' + fmtD(D.dates[i], { month:'short' }) : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + F.map(function(x) {
+        return '<tr><td style="' + stick + '"><b>' + x.f.n + '</b> <span style="color:var(--t2)">' + SDC_LBL[D.sites[x.f.s].key] + ' · ' + x.f.t + '</span></td><td class="num">' + p(x.utl, 0) + '</td><td class="num">' + n(x.rit, 2) + '</td>'
+          + idx.map(function(i){ var c = x.f.d[i]; return c === '.' ? '<td></td>' : '<td title="' + x.f.n + ' · ' + fmtD(D.dates[i]) + ' · ' + (c === 'N' ? 'Not Available (idle panjang)' : c === 'I' ? 'Idle' : c + ' trip') + '" style="text-align:center;border-radius:3px;height:20px;' + (sty[c] || 'background:#16a34a;color:#fff;font-weight:700') + '">' + (c === 'N' ? 'NA' : c === 'I' ? '–' : c) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>'
+    + '<div class="legend-strip"><span class="legend-item"><span class="legend-dot" style="background:#bbf7d0"></span>1 trip</span><span class="legend-item"><span class="legend-dot" style="background:#16a34a"></span>2 trip atau lebih</span><span class="legend-item"><span class="legend-dot" style="background:#fde68a"></span>Idle (–)</span><span class="legend-item"><span class="legend-dot" style="background:#fecaca"></span>NA: idle ≥ ' + D.long_idle + ' hari berturut-turut</span><span class="legend-item">Tanggal merah = Minggu</span></div></div>';
+
+  // Catatan
+  var imp = D.imputed.filter(function(x){ return sel.indexOf(x.s) >= 0; }).map(function(x){ return x.n + ' ' + SDC_LBL[D.sites[x.s].key] + ' (' + x.m.map(function(m){ return MON_LBL[+m.slice(5) - 1]; }).join(', ') + ')'; });
+  h += '<div class="panel"><div class="ph"><h3>Catatan Data</h3><span class="tag">update ' + D.timestamp + '</span></div><div class="pb" style="font-size:12px;color:var(--t2);line-height:1.7"><ul style="padding-left:18px">'
+    + '<li>Data sampai H-1. Mulai hitung armada: ' + sel.filter(function(s){ return D.sites[s].start; }).map(function(s){ return SDC_LBL[D.sites[s].key] + ' ' + fmtD(D.sites[s].start, { day:'numeric', month:'short' }); }).join(', ') + '.</li>'
+    + '<li>Minggu dan libur nasional ikut dihitung karena SDC Timur tetap jalan. Angka NDC/RDC tidak menghitung Minggu, jadi Utl tidak bisa dibandingkan langsung.</li>'
+    + '<li>MPP baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>'
+    + '<li>UJP di sheet kebanyakan nilainya sama dengan BBM dan baru sebagian LC terisi, jadi Cost/DO dan Cost/Trip belum ditampilkan.</li>'
+    + (imp.length ? '<li>Unit yang jalan tapi belum ada di Master Asset bulan tersebut, tetap dihitung: ' + imp.join('; ') + '.</li>' : '')
+    + '</ul></div></div>';
+  host.innerHTML = h;
+
+  // Charts
+  var mons = [], seen = {};
+  D.dates.forEach(function(d, i){ var k = d.slice(0,7); if (!seen[k]) { seen[k] = { a:i, b:i, k:k }; mons.push(seen[k]); } seen[k].b = i; });
+  mons.forEach(function(m){ m.z = sdcAgg(sel, m.a, m.b); });
+  mons = mons.filter(function(m){ return m.z.any; });
+  var labels = mons.map(function(m){ return MON_LBL[+m.k.slice(5) - 1]; });
+  var inR = mons.map(function(m){ return m.b >= a && m.a <= b; });
+  var mk = function(id, type, ds, o) {
+    var el = document.getElementById(id); if (!el || typeof Chart === 'undefined') return;
+    charts[id] = new Chart(el, { type:type, data:{ labels:labels, datasets:ds }, options:{ responsive:true, maintainAspectRatio:false, animation:false, layout:{ padding:{ top:18 } },
+      plugins:{ legend:{ display: ds.length > 1, position:'bottom', labels:{ boxWidth:10, font:{ size:11 } } }, datalabels:{ display:true, font:{ size:10, weight:'600' }, formatter:o.f, anchor:o.anchor || 'end', align:o.align || 'end', color:o.color || '#334155' }, tooltip:{ callbacks:{ label:function(c){ return (c.dataset.label || '') + ': ' + o.f(c.parsed.y); } } } },
+      scales:{ x:{ stacked:!!o.st, grid:{ display:false } }, y:{ stacked:!!o.st, min:o.min, suggestedMax:o.max, grid:{ color:'#eef2f6' }, ticks:{ font:{ size:10 }, callback:o.t || o.f } } } } });
+  };
+  mk('sdcUtl', 'bar', [{ label:'Utl', data:mons.map(function(m){ return m.z.utl; }), backgroundColor:inR.map(function(x){ return x ? '#16a34a' : '#bbf7d0'; }), borderRadius:4 }], { f:function(v){ return v == null ? '' : n(v, 0) + '%'; }, min:0, max:100 });
+  mk('sdcRit', 'line', [{ label:'Ritase', data:mons.map(function(m){ return m.z.ritase; }), borderColor:'#1d4ed8', backgroundColor:'#1d4ed8', borderWidth:2, pointRadius:3 }], { f:function(v){ return v == null ? '' : n(v, 2); }, min:1, max:1.5 });
+  var white = function(c){ return c.datasetIndex === 0 ? '#fff' : '#0f172a'; };
+  mk('sdcDo', 'bar', [{ label:'DO Customer', data:mons.map(function(m){ return m.z.dc; }), backgroundColor:'#1d4ed8' }, { label:'DO Store', data:mons.map(function(m){ return m.z.ds; }), backgroundColor:'#93c5fd' }], { st:true, f:function(v){ return v ? n(v) : ''; }, t:function(v){ return n(v); }, anchor:'center', align:'center', color:white });
+  mk('sdcTrip', 'bar', [{ label:'Internal', data:mons.map(function(m){ return m.z.ti; }), backgroundColor:'#166534' }, { label:'External', data:mons.map(function(m){ return m.z.te; }), backgroundColor:'#fdba74' }], { st:true, f:function(v){ return v ? n(v) : ''; }, t:function(v){ return n(v); }, anchor:'center', align:'center', color:white });
+}
+
+// Sambungan ke dashboard utama: render() dialihkan hanya saat menu SDC Timur aktif
+(function() {
+  var ndcRender = render, ndcSite = setSite, ndcBU = toggleBU, ndcLoad = loadData, ndcNav = setNav;
+  var leave = function(){ if (currentNav === 'sdc') { currentNav = 'overview'; SDC_JUMP = ''; var o = document.getElementById('nav-overview'); if (o) o.classList.add('active'); } sdcSidebar(false); };
+  render    = function() { if (currentNav === 'sdc') return renderSDC(); return ndcRender.apply(this, arguments); };
+  setSite   = function(s) { leave(); return ndcSite(s); };
+  toggleBU  = function(x) { leave(); return ndcBU(x); };
+  setNav    = function(x) { leave(); updateSidebarActive(); return ndcNav(x); };
+  loadData  = function() { SDC_DATA = null; SDC_ERR = null; return ndcLoad(); };
+})();
 </script>
 </body>
 </html>
