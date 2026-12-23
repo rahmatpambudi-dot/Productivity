@@ -9,6 +9,7 @@ on:
     paths:
       - 'ndc_rdc_template.html'
       - 'scripts/build_dashboard.py'
+      - 'scripts/sdc_timur.py'
 
 permissions:
   contents: write
@@ -41,5 +42,6 @@ jobs:
           if [ -f data_sda_bu_status.json ]; then git add data_sda_bu_status.json; fi
           if [ -f data_cikupa_avail.json ]; then git add data_cikupa_avail.json; fi
           if [ -f data_sda_avail.json ]; then git add data_sda_avail.json; fi
+          if [ -f data_SDC_TIMUR.json ]; then git add data_SDC_TIMUR.json; fi
           git diff --staged --quiet || git commit -m "Auto-update $(TZ='Asia/Jakarta' date +'%Y-%m-%d %H:%M') WIB"
           git push
