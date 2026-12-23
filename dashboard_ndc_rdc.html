@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NDC & RDC — Performance Dashboard</title>
 <!-- v2.1 full-month-fix -->
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <!-- pptxgenjs di-load saat Generate Slide PPT diklik (lihat loadPptxLib) — bundle-nya bawa polyfill core-js yang ganti String.trim dll. dan bikin semua view lemot -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
@@ -22,7 +22,7 @@
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;font-size:13px;}
-*{font-feature-settings:"zero" 1;}
+*{font-feature-settings:"tnum" 1,"zero" 0;} /* angka rata kolom, nol polos (tanpa garis) */
 .sidebar{width:var(--sw);background:#1e2a3a;border-right:none;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:10;overflow-y:auto;}
 .s-logo{padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:10px;}
 .s-icon{width:32px;height:32px;background:var(--green);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:12px;flex-shrink:0;}
@@ -89,7 +89,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);displ
 .kpi-blue{border-left-color:var(--blue)!important;}
 .kpi:hover{box-shadow:var(--shadow-md);}
 .kpi .lbl{font-size:9px;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;line-height:1.35;min-height:24px;display:flex;align-items:flex-end;}
-.kpi .val{font-size:21px;font-weight:700;color:var(--text);font-family:'JetBrains Mono',monospace;line-height:1;}
+.kpi .val{font-size:21px;font-weight:700;color:var(--text);font-family:'Inter',sans-serif;line-height:1;}
 .kpi .val.green{color:var(--green);}.kpi .val.red{color:var(--red);}.kpi .val.blue{color:var(--blue);}
 .kpi .sub{font-size:10px;color:var(--t3);margin-top:4px;}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
@@ -116,13 +116,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);displ
 .dt tbody tr.subr td{color:var(--t2);font-size:12px;}
 .dt tbody tr.sum td{color:var(--green);border-top:2px solid var(--gl);border-bottom:none;}
 .dt tbody tr:not(.sum):hover td{background:var(--bg);}
-.num{text-align:right;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.3px;}
+.num{text-align:right;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.3px;}
 .bg{background:var(--gbg);color:var(--green);padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;}
 .bm{background:var(--obg);color:var(--orange);padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;}
 .br{background:var(--rbg);color:var(--red);padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;}
 .bars{display:flex;flex-direction:column;gap:9px;}
 .bi .bh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;}
-.bi .bs{font-weight:500;}.bi .bv{font-weight:600;font-family:'JetBrains Mono',monospace;font-size:11px;}
+.bi .bs{font-weight:500;}.bi .bv{font-weight:600;font-family:'Inter',sans-serif;font-size:11px;}
 .bt{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;border:1px solid var(--border);}
 .bf{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.4,0,.2,1);}
 .bf.g{background:linear-gradient(90deg,var(--gl),var(--green));}
@@ -213,7 +213,7 @@ body.export-mode #exitExport { display:block; }
 .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px;}
 .ach-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);}
 .ach-card .ac-lbl{font-size:9px;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
-.ach-card .ac-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1;}
+.ach-card .ac-val{font-size:18px;font-weight:700;font-family:'Inter',sans-serif;line-height:1;}
 .ach-card .ac-tgt{font-size:10px;color:var(--t3);margin-top:3px;}
 .ach-card .ac-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;margin-top:5px;letter-spacing:.3px;}
 .ac-badge.hit{background:var(--gbg);color:var(--green);}
@@ -571,7 +571,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '23 Dec 2026 15:55 WIB';
+var DATA_VER = '23 Dec 2026 16:01 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -3638,7 +3638,7 @@ function buildPilotHeatmapHtml(siteKey) {
       if (c.s === 'NA') { naCount++; if (!reasons[c.d]) reasons[c.d] = []; reasons[c.d].push(dayLabel(dates[idx])); }
       return '<td style="padding:0;text-align:center"><div title="'+title+'" style="width:24px;height:24px;margin:2px auto;border-radius:5px;background:'+color+'"></div></td>';
     }).join('');
-    heatRows += '<tr><td style="font-family:\'JetBrains Mono\',monospace;font-size:12.5px;padding:4px 12px;white-space:nowrap;color:var(--t2)">'+r.nopol+'</td><td style="font-size:11px;padding:4px 10px;white-space:nowrap;color:var(--t3);border-right:1px solid var(--border)">'+esc(nopolTypeLabel[r.nopol]||'-')+'</td>'+cellsHtml+'</tr>';
+    heatRows += '<tr><td style="font-family:\'Inter\',sans-serif;font-size:12.5px;padding:4px 12px;white-space:nowrap;color:var(--t2)">'+r.nopol+'</td><td style="font-size:11px;padding:4px 10px;white-space:nowrap;color:var(--t3);border-right:1px solid var(--border)">'+esc(nopolTypeLabel[r.nopol]||'-')+'</td>'+cellsHtml+'</tr>';
     if (naCount > 0) problemAgg.push({ nopol:r.nopol, naCount:naCount, reasons:reasons });
   });
   problemAgg.sort(function(a,b){ return b.naCount - a.naCount; });
@@ -3673,7 +3673,7 @@ function buildPilotHeatmapHtml(siteKey) {
         return esc(k.length>28?k.slice(0,28)+'…':k)+' (tgl '+dsStr+')';
       }).join('; ');
       problemHtml += '<tr style="border-bottom:1px solid var(--border)">'
-        + '<td style="padding:8px 10px;font-family:\'JetBrains Mono\',monospace;font-weight:700;font-size:12.5px;white-space:nowrap">'+p.nopol+'</td>'
+        + '<td style="padding:8px 10px;font-family:\'Inter\',sans-serif;font-weight:700;font-size:12.5px;white-space:nowrap">'+p.nopol+'</td>'
         + '<td style="padding:8px 10px;font-size:11.5px;color:var(--t3);white-space:nowrap">'+(nopolTypeLabel[p.nopol] || selTypeLabel)+'</td>'
         + '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:#dc2626;white-space:nowrap">'+p.naCount+'</td>'
         + '<td style="padding:8px 10px;font-size:11.5px;color:var(--t2)">'+reasonStr+'</td>'
@@ -3833,7 +3833,7 @@ function buildGenericUtilHeatmapHtml(rows, assetsByType, typeNames, periodStart,
       idleCount++;
       return '<td style="padding:0;text-align:center"><div title="Unutilized (idle, ga ada trip)" style="width:24px;height:24px;margin:2px auto;border-radius:5px;background:#e2e8f0"></div></td>';
     }).join('');
-    heatRows += '<tr><td style="font-family:\'JetBrains Mono\',monospace;font-size:12.5px;padding:4px 12px;white-space:nowrap;color:var(--t2)">'+esc(nopol)+'</td><td style="font-size:11px;padding:4px 10px;white-space:nowrap;color:var(--t3);border-right:1px solid var(--border)">'+esc(nopolTypeLabel[nopol]||selTypeLabel)+'</td>'+cellsHtml+'</tr>';
+    heatRows += '<tr><td style="font-family:\'Inter\',sans-serif;font-size:12.5px;padding:4px 12px;white-space:nowrap;color:var(--t2)">'+esc(nopol)+'</td><td style="font-size:11px;padding:4px 10px;white-space:nowrap;color:var(--t3);border-right:1px solid var(--border)">'+esc(nopolTypeLabel[nopol]||selTypeLabel)+'</td>'+cellsHtml+'</tr>';
     if (idleCount > 0) idleRank.push({ nopol: nopol, idleCount: idleCount });
   });
   idleRank.sort(function(a,b){ return b.idleCount - a.idleCount; });
@@ -3885,7 +3885,7 @@ function buildGenericUtilHeatmapHtml(rows, assetsByType, typeNames, periodStart,
       + '</tr></thead><tbody>';
     naRank.forEach(function(p) {
       naHtml += '<tr style="border-bottom:1px solid var(--border)">'
-        + '<td style="padding:8px 10px;font-family:\'JetBrains Mono\',monospace;font-weight:700;font-size:12.5px;white-space:nowrap">'+esc(p.nopol)+'</td>'
+        + '<td style="padding:8px 10px;font-family:\'Inter\',sans-serif;font-weight:700;font-size:12.5px;white-space:nowrap">'+esc(p.nopol)+'</td>'
         + '<td style="padding:8px 10px;font-size:11.5px;color:var(--t3);white-space:nowrap">'+(nopolTypeLabel[p.nopol] || selTypeLabel)+'</td>'
         + '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:#dc2626;white-space:nowrap">'+p.naCount+'</td>'
         + '<td style="padding:8px 10px;font-size:11.5px;color:var(--t2)">'+esc(p.reason)+'</td>'
@@ -3907,7 +3907,7 @@ function buildGenericUtilHeatmapHtml(rows, assetsByType, typeNames, periodStart,
       + '</tr></thead><tbody>';
     idleRank.slice(0,12).forEach(function(p) {
       idleHtml += '<tr style="border-bottom:1px solid var(--border)">'
-        + '<td style="padding:8px 10px;font-family:\'JetBrains Mono\',monospace;font-weight:700;font-size:12.5px;white-space:nowrap">'+esc(p.nopol)+'</td>'
+        + '<td style="padding:8px 10px;font-family:\'Inter\',sans-serif;font-weight:700;font-size:12.5px;white-space:nowrap">'+esc(p.nopol)+'</td>'
         + '<td style="padding:8px 10px;font-size:11.5px;color:var(--t3);white-space:nowrap">'+(nopolTypeLabel[p.nopol] || selTypeLabel)+'</td>'
         + '<td style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;color:#d97706;white-space:nowrap">'+p.idleCount+'</td>'
         + '</tr>';
@@ -4394,21 +4394,21 @@ function buildArmadaTypeTrend(container) {
         +'<td style="font-size:11px;color:var(--t2);white-space:nowrap">'+bucketLabel(d, gran)+'</td>'
         +'<td style="font-size:11px;font-weight:600">'+t+toggleBtn+pengBadge+'</td>'
         +'<td style="text-align:left;font-size:11px;color:var(--t3)">—</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#0891b2">'+(isContNA?'—':(calibAssetRow?Math.round(calibAssetRow).toLocaleString('id-ID'):'—'))+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#0891b2">'+(isContNA?'—':(calibAssetRow?Math.round(calibAssetRow).toLocaleString('id-ID'):'—'))+'</td>'
         +(isContNA
           ? '<td style="text-align:center;font-size:11px;color:var(--t3)" title="LC CONT-40 ngiket ke Tractor Head, bukan nopol trailer — nopol trailer ga pernah muncul di trip data, jadi UTL Armada belum bisa dihitung valid">N/A*</td>'
-          : '<td class="'+utilCls(utilPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(utilPct!=null?utilPct.toFixed(1)+'%':'—')+'</td>')
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:'+(unutilizedCount>0?'#dc2626':'#94a3b8')+'">'+(isContNA?'—':(unutilizedCount!=null?unutilizedCount.toLocaleString('id-ID'):'—'))+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#7c3aed">'+(ritaseVal!=null?ritaseVal.toFixed(2):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+a.trip.size.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:#c2410c">'+a.trip.size.toLocaleString('id-ID')+' trip/'+a.nopol.size.toLocaleString('id-ID')+' armada</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#1a73e8">'+a.cust.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#34a85a">'+a.store.toFixed(1)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#8B4513">'+(a.drv.size?a.drv.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#c2185b">'+(a.crew.size?a.crew.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(a.cost)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(a.ujp)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(avgTat!=null?tatStr(avgTat):'—')+'</td>'
+          : '<td class="'+utilCls(utilPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(utilPct!=null?utilPct.toFixed(1)+'%':'—')+'</td>')
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:'+(unutilizedCount>0?'#dc2626':'#94a3b8')+'">'+(isContNA?'—':(unutilizedCount!=null?unutilizedCount.toLocaleString('id-ID'):'—'))+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#7c3aed">'+(ritaseVal!=null?ritaseVal.toFixed(2):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+a.trip.size.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:10.5px;font-family:\'Inter\',sans-serif;color:#c2410c">'+a.trip.size.toLocaleString('id-ID')+' trip/'+a.nopol.size.toLocaleString('id-ID')+' armada</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#1a73e8">'+a.cust.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#34a85a">'+a.store.toFixed(1)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#8B4513">'+(a.drv.size?a.drv.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#c2185b">'+(a.crew.size?a.crew.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(a.cost)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(a.ujp)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(avgTat!=null?tatStr(avgTat):'—')+'</td>'
         +'</tr>';
       // Breakdown per Jenis Kiriman — baris tersembunyi (display:none), di-toggle lewat
       // tombol ▸/▾ di kolom Type Armada. UTL Armada per td-bucket pakai denominator yang
@@ -4426,19 +4426,19 @@ function buildArmadaTypeTrend(container) {
           +'<td></td>'
           +'<td style="font-size:10.5px;color:var(--t3);padding-left:20px">↳ '+t+'</td>'
           +'<td style="text-align:left">'+subBadge+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#0891b2">'+(calibAssetRow?Math.round(calibAssetRow).toLocaleString('id-ID'):'—')+'</td>'
-          +'<td class="'+utilCls(subUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(subUtilPct!=null?subUtilPct.toFixed(1)+'%':'—')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:'+(subUnutilized>0?'#dc2626':'#94a3b8')+'">'+(subUnutilized!=null?subUnutilized.toLocaleString('id-ID'):'—')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#7c3aed">'+(subRitase!=null?subRitase.toFixed(2):'—')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+subA.trip.size.toLocaleString('id-ID')+'</td>'
-          +'<td style="text-align:center;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:#c2410c">'+subA.trip.size.toLocaleString('id-ID')+' trip/'+subA.nopol.size.toLocaleString('id-ID')+' armada</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#1a73e8">'+subA.cust.toLocaleString('id-ID')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#34a85a">'+subA.store.toFixed(1)+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#8B4513">'+(subA.drv.size?subA.drv.size.toLocaleString('id-ID'):'—')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#c2185b">'+(subA.crew.size?subA.crew.size.toLocaleString('id-ID'):'—')+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(subA.cost)+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(subA.ujp)+'</td>'
-          +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(subAvgTat!=null?tatStr(subAvgTat):'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#0891b2">'+(calibAssetRow?Math.round(calibAssetRow).toLocaleString('id-ID'):'—')+'</td>'
+          +'<td class="'+utilCls(subUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(subUtilPct!=null?subUtilPct.toFixed(1)+'%':'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:'+(subUnutilized>0?'#dc2626':'#94a3b8')+'">'+(subUnutilized!=null?subUnutilized.toLocaleString('id-ID'):'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#7c3aed">'+(subRitase!=null?subRitase.toFixed(2):'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+subA.trip.size.toLocaleString('id-ID')+'</td>'
+          +'<td style="text-align:center;font-size:10.5px;font-family:\'Inter\',sans-serif;color:#c2410c">'+subA.trip.size.toLocaleString('id-ID')+' trip/'+subA.nopol.size.toLocaleString('id-ID')+' armada</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#1a73e8">'+subA.cust.toLocaleString('id-ID')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#34a85a">'+subA.store.toFixed(1)+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#8B4513">'+(subA.drv.size?subA.drv.size.toLocaleString('id-ID'):'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#c2185b">'+(subA.crew.size?subA.crew.size.toLocaleString('id-ID'):'—')+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(subA.cost)+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(subA.ujp)+'</td>'
+          +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(subAvgTat!=null?tatStr(subAvgTat):'—')+'</td>'
           +'</tr>';
       });
       // accumulate TOTAL for this periode
@@ -4486,19 +4486,19 @@ function buildArmadaTypeTrend(container) {
         +'<td style="font-size:11px;color:var(--t2);white-space:nowrap">'+bucketLabel(d, gran)+'</td>'
         +'<td style="font-size:11px;font-weight:600">CONT-40</td>'
         +'<td style="text-align:left">'+tbBadge+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#0891b2">'+(contAssets?Math.round(contAssets).toLocaleString('id-ID'):'—')+'</td>'
-        +'<td class="'+utilCls(contUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace" title="Dihitung dari nopol Tractor Head (bukan trailer/container) vs roster Master Asset \'TRACTOR HEAD\' — denominator gabungan semua jenis kiriman di periode ini">'+(contUtilPct!=null?contUtilPct.toFixed(1)+'%':'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:'+(contUnutilized>0?'#dc2626':'#94a3b8')+'">'+(contUnutilized!=null?contUnutilized.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#7c3aed">'+(contRitase!=null?contRitase.toFixed(2):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+a.trip.size.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:#c2410c">'+a.trip.size.toLocaleString('id-ID')+' trip/'+a.nopol.size.toLocaleString('id-ID')+' armada</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#1a73e8">'+a.cust.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#34a85a">'+a.store.toFixed(1)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#8B4513">'+(a.drv.size?a.drv.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#c2185b">'+(a.crew.size?a.crew.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(a.cost)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(a.ujp)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(avgTat!=null?tatStr(avgTat):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#0891b2">'+(contAssets?Math.round(contAssets).toLocaleString('id-ID'):'—')+'</td>'
+        +'<td class="'+utilCls(contUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif" title="Dihitung dari nopol Tractor Head (bukan trailer/container) vs roster Master Asset \'TRACTOR HEAD\' — denominator gabungan semua jenis kiriman di periode ini">'+(contUtilPct!=null?contUtilPct.toFixed(1)+'%':'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:'+(contUnutilized>0?'#dc2626':'#94a3b8')+'">'+(contUnutilized!=null?contUnutilized.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#7c3aed">'+(contRitase!=null?contRitase.toFixed(2):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+a.trip.size.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:10.5px;font-family:\'Inter\',sans-serif;color:#c2410c">'+a.trip.size.toLocaleString('id-ID')+' trip/'+a.nopol.size.toLocaleString('id-ID')+' armada</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#1a73e8">'+a.cust.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#34a85a">'+a.store.toFixed(1)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#8B4513">'+(a.drv.size?a.drv.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#c2185b">'+(a.crew.size?a.crew.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(a.cost)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(a.ujp)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(avgTat!=null?tatStr(avgTat):'—')+'</td>'
         +'</tr>';
     });
     // Excluded types (CONT-40/BIG MAMA/MOTOR BOX/LAINNYA) masih valid buat Trip/Cost/
@@ -4574,19 +4574,19 @@ function buildArmadaTypeTrend(container) {
         +'<td style="font-size:11px;color:var(--t2);white-space:nowrap">'+bucketLabel(d, gran)+'</td>'
         +'<td style="font-size:11px">TOTAL</td>'
         +'<td style="text-align:left;font-size:11px;color:var(--t3)">—</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#0891b2">'+(tot.asset?Math.round(tot.asset).toLocaleString('id-ID'):'—')+'</td>'
-        +'<td class="'+utilCls(totUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(totUtilPct!=null?totUtilPct.toFixed(1)+'%':'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:'+(totUnutilized>0?'#dc2626':'#94a3b8')+'">'+(totUnutilized!=null?totUnutilized.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#7c3aed">'+(totRitase!=null?totRitase.toFixed(2):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+tot.trip.size.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:#c2410c">'+tot.trip.size.toLocaleString('id-ID')+' trip/'+tot.armadaUsed.toLocaleString('id-ID')+' armada</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#1a73e8">'+tot.cust.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#34a85a">'+tot.store.toFixed(1)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#8B4513">'+(tot.drv.size?tot.drv.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#c2185b">'+(tot.crew.size?tot.crew.size.toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(tot.cost)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(tot.ujp)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(totAvgTat!=null?tatStr(totAvgTat):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#0891b2">'+(tot.asset?Math.round(tot.asset).toLocaleString('id-ID'):'—')+'</td>'
+        +'<td class="'+utilCls(totUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(totUtilPct!=null?totUtilPct.toFixed(1)+'%':'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:'+(totUnutilized>0?'#dc2626':'#94a3b8')+'">'+(totUnutilized!=null?totUnutilized.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#7c3aed">'+(totRitase!=null?totRitase.toFixed(2):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+tot.trip.size.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:10.5px;font-family:\'Inter\',sans-serif;color:#c2410c">'+tot.trip.size.toLocaleString('id-ID')+' trip/'+tot.armadaUsed.toLocaleString('id-ID')+' armada</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#1a73e8">'+tot.cust.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#34a85a">'+tot.store.toFixed(1)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#8B4513">'+(tot.drv.size?tot.drv.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#c2185b">'+(tot.crew.size?tot.crew.size.toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(tot.cost)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(tot.ujp)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+(totAvgTat!=null?tatStr(totAvgTat):'—')+'</td>'
         +'</tr>';
     }
   });
@@ -4793,13 +4793,13 @@ function buildMonthlyUtilTable(container) {
       var tr = '<tr>'
         +'<td style="color:var(--t2);font-size:11px;white-space:nowrap">'+mn+'</td>'
         +'<td style="font-weight:600;font-size:11px">'+(SL[site]||site)+'</td>'
-        +'<td class="'+utilCls(d.drvUtil)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+pf(d.drvUtil)+momBadge(d.drvUtil, prev?prev.drvUtil:null)+'</td>'
-        +'<td class="'+utilCls(d.astUtil)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+pf(d.astUtil)+momBadge(d.astUtil, prev?prev.astUtil:null)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:var(--t2)">'+pfN(d.armAssets)+'</td>'
-        +'<td class="'+utilCls(d.armAvailPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+pf(d.armAvailPct)+momBadge(d.armAvailPct, prev?prev.armAvailPct:null)+'</td>'
-        +'<td class="'+utilCls(d.armUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+pf(d.armUtilPct)+momBadge(d.armUtilPct, prev?prev.armUtilPct:null)+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:var(--t2)">'+(d.ritaseExact!=null?d.ritaseExact.toFixed(2):'—')+(prev&&prev.ritaseExact!=null&&d.ritaseExact!=null?momBadgeRaw(d.ritaseExact,prev.ritaseExact,2):'')+'</td>'
-        +'<td style="text-align:center;font-size:11px;font-family:\'JetBrains Mono\',monospace;color:#1a73e8">'+(d.ritaseMpp!=null?d.ritaseMpp.toFixed(2):'—')+(prev&&prev.ritaseMpp!=null&&d.ritaseMpp!=null?momBadgeRaw(d.ritaseMpp,prev.ritaseMpp,2):'')+'</td>'
+        +'<td class="'+utilCls(d.drvUtil)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+pf(d.drvUtil)+momBadge(d.drvUtil, prev?prev.drvUtil:null)+'</td>'
+        +'<td class="'+utilCls(d.astUtil)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+pf(d.astUtil)+momBadge(d.astUtil, prev?prev.astUtil:null)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:var(--t2)">'+pfN(d.armAssets)+'</td>'
+        +'<td class="'+utilCls(d.armAvailPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+pf(d.armAvailPct)+momBadge(d.armAvailPct, prev?prev.armAvailPct:null)+'</td>'
+        +'<td class="'+utilCls(d.armUtilPct)+'" style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif">'+pf(d.armUtilPct)+momBadge(d.armUtilPct, prev?prev.armUtilPct:null)+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:var(--t2)">'+(d.ritaseExact!=null?d.ritaseExact.toFixed(2):'—')+(prev&&prev.ritaseExact!=null&&d.ritaseExact!=null?momBadgeRaw(d.ritaseExact,prev.ritaseExact,2):'')+'</td>'
+        +'<td style="text-align:center;font-size:11px;font-family:\'Inter\',sans-serif;color:#1a73e8">'+(d.ritaseMpp!=null?d.ritaseMpp.toFixed(2):'—')+(prev&&prev.ritaseMpp!=null&&d.ritaseMpp!=null?momBadgeRaw(d.ritaseMpp,prev.ritaseMpp,2):'')+'</td>'
         +'</tr>';
       tbody += tr;
     });
@@ -4986,20 +4986,20 @@ function buildCostTable(container) {
       moTbody+='<tr>'
         +'<td style="font-size:11px;color:var(--t2);white-space:nowrap">'+mn+'</td>'
         +'<td style="font-size:11px;font-weight:600">'+( SL[site]||site)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.ujp)+momCost(d.ujp,prev?prev.ujp:null)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#7c3aed;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.pf)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#0f766e;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.sewa)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#b45309;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.insentif)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#be123c;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.ot)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+d.trip.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costTrip)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoCust)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoStore)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoHub)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmCust)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmStore)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmHub)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'Inter\',sans-serif">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'Inter\',sans-serif">'+fmtRp(d.ujp)+momCost(d.ujp,prev?prev.ujp:null)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#7c3aed;font-family:\'Inter\',sans-serif">'+fmtRp(d.pf)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#0f766e;font-family:\'Inter\',sans-serif">'+fmtRp(d.sewa)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#b45309;font-family:\'Inter\',sans-serif">'+fmtRp(d.insentif)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#be123c;font-family:\'Inter\',sans-serif">'+fmtRp(d.ot)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+d.trip.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costTrip)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoCust)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoStore)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoHub)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmCust)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmStore)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmHub)+'</td>'
         +'</tr>';
     });
   });
@@ -5151,27 +5151,27 @@ function buildCostTable(container) {
       jalurTbody+='<tr style="'+(i%2===0?'':'background:#f8fafc')+'">'
         +'<td style="font-size:11px;font-weight:600;color:#0f172a">'+siteLbl+'</td>'
         +'<td style="font-size:11px;color:var(--t2)">'+e.jalur+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.cost)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.ujp)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#b45309;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.insentif)+'</td>'
-        +'<td style="text-align:right;font-size:11px;color:#be123c;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.ot)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+e.trip.toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+Math.round(e.doSum).toLocaleString('id-ID')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(e.dpCust>0?Math.round(e.dpCust).toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.cbm)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(e.doSum>0?(e.cbm/e.doSum).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}):'—')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(e.km>0?Math.round(e.km).toLocaleString('id-ID'):'—')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costTrip)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costDoCust)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costDoStore)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costDoHub)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(e.dpCust>0?fmtRp(e.cost/e.dpCust):'—')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+(e.dpCust>0?fmtRp(e.ujp/e.dpCust):'—')+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costCbmCust)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costCbmStore)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costCbmHub)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(e.costKm)+'</td>'
-        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#64748b;font-family:\'JetBrains Mono\',monospace">'+pct+'%</td>'
+        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'Inter\',sans-serif">'+fmtRp(e.cost)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'Inter\',sans-serif">'+fmtRp(e.ujp)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#b45309;font-family:\'Inter\',sans-serif">'+fmtRp(e.insentif)+'</td>'
+        +'<td style="text-align:right;font-size:11px;color:#be123c;font-family:\'Inter\',sans-serif">'+fmtRp(e.ot)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+e.trip.toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+Math.round(e.doSum).toLocaleString('id-ID')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+(e.dpCust>0?Math.round(e.dpCust).toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.cbm)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+(e.doSum>0?(e.cbm/e.doSum).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}):'—')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+(e.km>0?Math.round(e.km).toLocaleString('id-ID'):'—')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costTrip)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costDoCust)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costDoStore)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costDoHub)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+(e.dpCust>0?fmtRp(e.cost/e.dpCust):'—')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+(e.dpCust>0?fmtRp(e.ujp/e.dpCust):'—')+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costCbmCust)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costCbmStore)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costCbmHub)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(e.costKm)+'</td>'
+        +'<td style="text-align:right;font-size:11px;font-weight:700;color:#64748b;font-family:\'Inter\',sans-serif">'+pct+'%</td>'
         +'</tr>';
     });
 
@@ -5199,7 +5199,7 @@ function buildCostTable(container) {
     var gtCostCbmStore = gtCbmStore>0 ? gtCost/gtCbmStore : 0;
     var gtCostCbmHub   = gtCbmHub>0   ? gtCost/gtCbmHub   : 0;
     var gtCostKm       = gtKm>0       ? gtCost/gtKm       : 0;
-    var tdS="text-align:right;font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;padding:7px 10px;border-top:2px solid #cbd5e1";
+    var tdS="text-align:right;font-size:11px;font-weight:700;font-family:'Inter',sans-serif;padding:7px 10px;border-top:2px solid #cbd5e1";
     var jalurTfoot='<tr style="background:#f0f4f8">'
       +'<td colspan="2" style="font-size:11px;font-weight:800;color:#0f172a;padding:7px 10px;border-top:2px solid #cbd5e1;letter-spacing:.5px">TOTAL</td>'
       +'<td style="'+tdS+';color:#1d4ed8">'+fmtRp(gtCost)+'</td>'
@@ -5298,18 +5298,18 @@ function buildCostTable(container) {
           moTbody3+='<tr>'
             +'<td style="font-size:11px;color:var(--t2);white-space:nowrap">'+mn+'</td>'
             +'<td style="font-size:11px;font-weight:600">'+(SL[site]||site)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
-            +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.ujp)+momCost(d.ujp,prev?prev.ujp:null)+'</td>'
-            +'<td style="text-align:right;font-size:11px;color:#7c3aed;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.pf)+'</td>'
-            +'<td style="text-align:right;font-size:11px;color:#0f766e;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.sewa)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+d.trip.toLocaleString('id-ID')+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costTrip)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoCust)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoStore)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costDoHub)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmCust)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmStore)+'</td>'
-            +'<td style="text-align:right;font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costCbmHub)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'Inter\',sans-serif">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
+            +'<td style="text-align:right;font-size:11px;color:#0369a1;font-family:\'Inter\',sans-serif">'+fmtRp(d.ujp)+momCost(d.ujp,prev?prev.ujp:null)+'</td>'
+            +'<td style="text-align:right;font-size:11px;color:#7c3aed;font-family:\'Inter\',sans-serif">'+fmtRp(d.pf)+'</td>'
+            +'<td style="text-align:right;font-size:11px;color:#0f766e;font-family:\'Inter\',sans-serif">'+fmtRp(d.sewa)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+d.trip.toLocaleString('id-ID')+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costTrip)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoCust)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoStore)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costDoHub)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmCust)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmStore)+'</td>'
+            +'<td style="text-align:right;font-size:11px;font-family:\'Inter\',sans-serif">'+fmtRp(d.costCbmHub)+'</td>'
             +'</tr>';
         });
       });
@@ -5434,12 +5434,12 @@ function buildCostBySegment(container) {
           tr+='<td style="text-align:right;font-size:10px;color:var(--t3)">—</td><td style="text-align:right;font-size:10px;color:var(--t3)">—</td>';
         } else {
           var pct=tot.cost>0?(d.cost/tot.cost*100).toFixed(0):'';
-          tr+='<td style="text-align:right;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:'+tdColor(td)+'">'+fmtRp(d.cost)
+          tr+='<td style="text-align:right;font-size:10.5px;font-family:\'Inter\',sans-serif;color:'+tdColor(td)+'">'+fmtRp(d.cost)
             +'<br><span style="font-size:9px;color:var(--t3)">'+pct+'%</span></td>'
-            +'<td style="text-align:right;font-size:10.5px;font-family:\'JetBrains Mono\',monospace;color:var(--t2)">'+fmtRp(d.costTrip)+'</td>';
+            +'<td style="text-align:right;font-size:10.5px;font-family:\'Inter\',sans-serif;color:var(--t2)">'+fmtRp(d.costTrip)+'</td>';
         }
       });
-      tr+='<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'JetBrains Mono\',monospace">'+fmtRp(tot.cost)+momCost(tot.cost,prevTot?prevTot.cost:null)+'</td>';
+      tr+='<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'Inter\',sans-serif">'+fmtRp(tot.cost)+momCost(tot.cost,prevTot?prevTot.cost:null)+'</td>';
       tr+='</tr>';
       tbody+=tr;
     });
@@ -5537,12 +5537,12 @@ function buildCostBySegment(container) {
           tr+='<td style="text-align:right;color:var(--t3);font-size:11px">—</td>'
              +'<td style="text-align:right;color:var(--t3);font-size:11px">—</td>';
         } else {
-          tr+='<td style="text-align:right;font-size:11px;color:'+tdColor(td)+';font-family:\'JetBrains Mono\',monospace;font-weight:600">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
-             +'<td style="text-align:right;font-size:10px;color:var(--t2);font-family:\'JetBrains Mono\',monospace">'+fmtRp(d.costTrip)+'</td>';
+          tr+='<td style="text-align:right;font-size:11px;color:'+tdColor(td)+';font-family:\'Inter\',sans-serif;font-weight:600">'+fmtRp(d.cost)+momCost(d.cost,prev?prev.cost:null)+'</td>'
+             +'<td style="text-align:right;font-size:10px;color:var(--t2);font-family:\'Inter\',sans-serif">'+fmtRp(d.costTrip)+'</td>';
         }
       });
       var prevTot=prevMo?moData[prevMo+'|'+site+'|_total']:null;
-      tr+='<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'JetBrains Mono\',monospace">'+fmtRp(tot.cost)+momCost(tot.cost,prevTot?prevTot.cost:null)+'</td>';
+      tr+='<td style="text-align:right;font-size:11px;font-weight:700;color:#1d4ed8;font-family:\'Inter\',sans-serif">'+fmtRp(tot.cost)+momCost(tot.cost,prevTot?prevTot.cost:null)+'</td>';
       tr+='</tr>';
       tbody+=tr;
     });
@@ -5665,14 +5665,14 @@ function buildMonthlyTripTypeTable(container) {
             var pctD = prevCnt !== 0 ? (d/prevCnt*100) : 0;
             mom = '<br><span style="font-size:9px;font-weight:700;color:'+color+'">'+(d>0?'▲':'▼')+Math.abs(d).toLocaleString('id-ID')+' ('+(d>0?'+':'-')+Math.abs(pctD).toFixed(1)+'%)</span>';
           }
-          tr += '<td style="text-align:center;font-size:11px;font-weight:600;font-family:\'JetBrains Mono\',monospace">'
+          tr += '<td style="text-align:center;font-size:11px;font-weight:600;font-family:\'Inter\',sans-serif">'
             + '<span style="color:'+tdColor(td)+'">'+cnt.toLocaleString('id-ID')+'</span>'
             + mom
             + '<br><span style="font-size:9px;color:var(--t3);font-weight:400">'+pct+'%</span>'
             + '</td>';
         }
       });
-      tr += '<td style="text-align:center;font-size:12px;font-weight:700;font-family:\'JetBrains Mono\',monospace;background:#f0f4f9">'
+      tr += '<td style="text-align:center;font-size:12px;font-weight:700;font-family:\'Inter\',sans-serif;background:#f0f4f9">'
         + total.toLocaleString('id-ID')
         + momBadge(total, prevTotal)
         + '</td>';
@@ -5692,12 +5692,12 @@ function buildMonthlyTripTypeTable(container) {
   tdTypes.forEach(function(td) {
     var cnt = grandTotals[td];
     var pct = grandTotal > 0 ? (cnt / grandTotal * 100).toFixed(1) : '0.0';
-    sumRow += '<td style="text-align:center;font-size:11px;font-weight:700;color:var(--green);font-family:\'JetBrains Mono\',monospace">'
+    sumRow += '<td style="text-align:center;font-size:11px;font-weight:700;color:var(--green);font-family:\'Inter\',sans-serif">'
       + cnt.toLocaleString('id-ID')
       + '<br><span style="font-size:9px;color:var(--gm);font-weight:600">'+pct+'%</span>'
       + '</td>';
   });
-  sumRow += '<td style="text-align:center;font-size:13px;font-weight:700;color:var(--green);background:var(--gbg);font-family:\'JetBrains Mono\',monospace">'
+  sumRow += '<td style="text-align:center;font-size:13px;font-weight:700;color:var(--green);background:var(--gbg);font-family:\'Inter\',sans-serif">'
     + grandTotal.toLocaleString('id-ID') + '</td>';
   sumRow += '</tr>';
 
@@ -5909,11 +5909,11 @@ function buildDemandPanel(container) {
         tbody += '<tr>'
           +'<td style="color:var(--t2);font-size:11px;white-space:nowrap">'+mn+'</td>'
           +'<td style="font-weight:600;font-size:11px">'+(SL[site]||site)+'</td>'
-          +'<td class="num" style="font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmt(vC)+momBadgeN(vC,pC)+'</td>'
-          +'<td class="num" style="font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmt(vS)+momBadgeN(vS,pS)+'</td>'
-          +'<td class="num" style="font-size:11px;font-family:\'JetBrains Mono\',monospace">'+fmt(vH)+momBadgeN(vH,pH)+'</td>'
-          +'<td class="num" style="font-size:11px;font-family:\'JetBrains Mono\',monospace;color:var(--t3)">'+(vSat!=null ? fmt(vSat)+momBadgeN(vSat,pSat) : '—')+'</td>'
-          +'<td class="num" style="font-size:11px;font-family:\'JetBrains Mono\',monospace;font-weight:700;background:#f8fafb">'+fmt(vTot)+momBadgeN(vTot,pTot)+'</td>'
+          +'<td class="num" style="font-size:11px;font-family:\'Inter\',sans-serif">'+fmt(vC)+momBadgeN(vC,pC)+'</td>'
+          +'<td class="num" style="font-size:11px;font-family:\'Inter\',sans-serif">'+fmt(vS)+momBadgeN(vS,pS)+'</td>'
+          +'<td class="num" style="font-size:11px;font-family:\'Inter\',sans-serif">'+fmt(vH)+momBadgeN(vH,pH)+'</td>'
+          +'<td class="num" style="font-size:11px;font-family:\'Inter\',sans-serif;color:var(--t3)">'+(vSat!=null ? fmt(vSat)+momBadgeN(vSat,pSat) : '—')+'</td>'
+          +'<td class="num" style="font-size:11px;font-family:\'Inter\',sans-serif;font-weight:700;background:#f8fafb">'+fmt(vTot)+momBadgeN(vTot,pTot)+'</td>'
           +'</tr>';
       });
     });
@@ -7379,7 +7379,7 @@ function renderRitTypePanel(start, end) {
   var cell = function (lc, nd, t, bold) {
     if (!nd) return '<td style="text-align:center;color:var(--t3)">—</td>';
     var v = lc / nd, ok = Math.round(v * 100) / 100 >= t;
-    return '<td style="text-align:center;font-family:\'JetBrains Mono\',monospace;font-size:11.5px;' + (bold ? 'font-weight:700;' : '') + 'background:' + (ok ? '#D4EDDA' : '#F8D7DA') + ';color:' + (ok ? '#155724' : '#721c24') + '">' + v.toFixed(2) + '</td>';
+    return '<td style="text-align:center;font-family:\'Inter\',sans-serif;font-size:11.5px;' + (bold ? 'font-weight:700;' : '') + 'background:' + (ok ? '#D4EDDA' : '#F8D7DA') + ';color:' + (ok ? '#155724' : '#721c24') + '">' + v.toFixed(2) + '</td>';
   };
   var row = function (lbl1, lbl2, o, isTot) {
     var st = isTot ? 'background:#EEF2F6;font-weight:700;' : '';
@@ -7387,7 +7387,7 @@ function renderRitTypePanel(start, end) {
       '<td style="padding:6px 10px">' + lbl1 + '</td><td style="padding:6px 10px;text-align:center">' + lbl2 + '</td><td style="padding:6px 10px">' + (o.type || '') + '</td>' +
       '<td style="text-align:center">' + o.nopol + '</td><td style="text-align:center">' + o.nd.toLocaleString('id-ID') + '</td><td style="text-align:center">' + o.lc.toLocaleString('id-ID') + '</td>' +
       cell(o.lc, o.nd, o.tgt, true) + '<td style="text-align:center;color:var(--t3)">' + o.tgt.toFixed(2) + '</td>' +
-      '<td style="text-align:center;font-family:\'JetBrains Mono\',monospace;font-size:11px;color:' + (Math.round(o.lc / o.nd * 100) / 100 >= o.tgt ? 'var(--green)' : 'var(--red)') + '">' + (function (g) { return (g >= 0 ? '+' : '') + g.toFixed(2); })(Math.round((Math.round(o.lc / o.nd * 100) / 100 - o.tgt) * 100) / 100) + '</td>' +
+      '<td style="text-align:center;font-family:\'Inter\',sans-serif;font-size:11px;color:' + (Math.round(o.lc / o.nd * 100) / 100 >= o.tgt ? 'var(--green)' : 'var(--red)') + '">' + (function (g) { return (g >= 0 ? '+' : '') + g.toFixed(2); })(Math.round((Math.round(o.lc / o.nd * 100) / 100 - o.tgt) * 100) / 100) + '</td>' +
       (showMon ? months.map(function (m) { var x = o.mon[m]; return cell(x ? x.lc : 0, x ? x.nd : 0, o.tgt, false); }).join('') : '') + '</tr>';
   };
   var body = sites.map(function (s) {
