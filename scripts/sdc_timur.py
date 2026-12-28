@@ -10,8 +10,10 @@ Aturan (disepakati Des 2026):
 - Hari operasional 7 hari: Minggu dihitung untuk Ritase, Avl, Utl, demand.
 - Ritase = LC unik / nopol-hari aktif, armada internal (roster Master Asset) saja.
 - Utl    = unit jalan / unit available. Avl = (asset - NA) / asset.
-  NA = idle >= LONG_IDLE hari berturut-turut (aturan sama dgn pilot NOPOL_PAIRED_LC) -> ESTIMASI.
-- MPP    = orang-hari yg muncul di LC / (roster SOKEN x hari Senin-Sabtu) -> ESTIMASI, bukan aktual/kehadiran.
+  NA = idle >= LONG_IDLE hari berturut-turut (aturan sama dgn pilot NOPOL_PAIRED_LC), basis LC.
+- MPP    = orang-hari yg muncul di LC / (roster SOKEN x hari Senin-Sabtu), basis LC, bukan aktual/kehadiran.
+- Loading H-1: Plan Delivery = H-0. Hanya LC dgn req stuffing (TANGGALMUAT) tepat H-1 yg dihitung; req H-0 dikeluarkan.
+  Tercapai bila tanggal Check In <= H-1. Check In kosong = tidak tercapai. Dibandingkan per TANGGAL, bukan jam.
 - OLF    = sum CBM / sum kapasitas, trip store armada internal.
 - LC dobel di sheet di-dedupe per (site, LC). Data ditampilkan s/d H-1.
 """
@@ -67,6 +69,16 @@ def parse_date(v):
     except ValueError: return None
 
 
+def parse_stamp(v):
+    """Tanggal dari kolom jam (TANGGALMUAT / Check In). Teks di sheet berformat 'YYYY-MM-DD hh:mm' atau US 'M/D/YYYY hh:mm'."""
+    d = parse_date(v)
+    if d: return d
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})", txt(v))
+    if not m: return None
+    try: return datetime.date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+    except ValueError: return None
+
+
 def num(v):
     if v is None or v == "": return None
     if isinstance(v, (int, float)): return float(v)
@@ -93,7 +105,8 @@ def delivery_type(carrier):
 
 COLS = {"lc": "LC", "site": "site", "carrier": "CARRIERID", "nopol": "NOPOL", "status": "Status LC", "type": "Type",
         "dp": "Stop", "cbm": "CBM", "cap": "CBM ARMADA", "do": "TOTAL DO", "drv": "DriverId", "drvn": "DriverName",
-        "crw": "Crew1Id", "crwn": "Crew1Name", "date": "PLANDELIVERYDATE", "sla": "SLA Check In", "ujp": "UJP"}
+        "crw": "Crew1Id", "crwn": "Crew1Name", "date": "PLANDELIVERYDATE", "sla": "SLA Check In", "ujp": "UJP",
+        "muat": "TANGGALMUAT", "cin": "Check In"}
 
 
 def read_tab(values):
@@ -238,6 +251,10 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
             sla = txt(r["sla"]).upper()
             if sla == "HIT": a["sh"] += 1
             elif sla in ("MIS", "MISS"): a["sm"] += 1
+            h1 = r["date"] - datetime.timedelta(days=1)
+            if parse_stamp(r["muat"]) == h1:
+                cin = parse_stamp(r["cin"])
+                a["hn"] += 1; a["hk"] += bool(cin and cin <= h1)
             if not internal: continue
             if td == "customer":
                 a["ct"] += 1; a["cd"] += do; a["cp"] += num(r["dp"]) or 0
@@ -259,8 +276,9 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 
 
 # ti/te trip internal/external; dc/ds/do DO customer/store/lain; sh/sm SLA hit/miss; ct/cd/cp trip/DO/DP customer internal;
-# ol/oc CBM/kapasitas store internal; uj/un total UJP / jumlah LC ber-UJP; mp orang jalan
-DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp"]
+# ol/oc CBM/kapasitas store internal; uj/un total UJP / jumlah LC ber-UJP; mp orang jalan;
+# hn/hk LC req stuffing H-1 / yg check in-nya paling lambat H-1
+DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk"]
 
 
 def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
