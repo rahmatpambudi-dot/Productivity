@@ -1,9 +1,10 @@
 """
-SDC Timur — pipeline data untuk view "SDC Timur" di dashboard NDC & RDC.
+SDC Timur & SDC Barat — pipeline data untuk view SDC di dashboard NDC & RDC.
+Kedua wilayah memakai rumus yang sama; bedanya hanya sumber & format sheet (lihat TIMUR / BARAT di bawah).
 
 Sumber : Google Sheet "NEW TARIKAN DATA SDC TIMUR" (tab per site, "Backup < October", "SOKEN SDC")
          + Master Asset roster (hasil fetch_master_asset di build_dashboard.py).
-Output : data_SDC_TIMUR.json — agregat harian per site + status harian per nopol.
+Output : data_SDC_TIMUR.json / data_SDC_BARAT.json — agregat harian per site + status harian per nopol.
          Sengaja TIDAK memuat nama / NIP / no. telepon karena halaman ini publik.
 
 Aturan (disepakati Des 2026):
@@ -14,7 +15,9 @@ Aturan (disepakati Des 2026):
 - MPP    = orang-hari yg muncul di LC / (roster SOKEN x hari Senin-Sabtu), basis LC, bukan aktual/kehadiran.
 - Loading H-1: Plan Delivery = H-0. Hanya LC dgn req stuffing (TANGGALMUAT) tepat H-1 yg dihitung; req H-0 dikeluarkan.
   Tercapai bila tanggal Check In <= H-1. Check In kosong = tidak tercapai. Dibandingkan per TANGGAL, bukan jam.
-- OLF    = sum CBM / sum kapasitas, trip store armada internal.
+- OLF    = sum CBM / sum kapasitas, trip store armada internal. LC dgn CBM > ODD_CBM x kapasitas dikeluarkan & dicatat.
+- Barat: jenis kiriman dari huruf LC (C/L customer, D/T store, H hub) + tujuan hub Ketapang (J784). Luar Kota = 1 hari.
+- Barat: Loading H-1 & On Time tidak dihitung utk site-bulan yg kolom Check In-nya hampir kosong (< CIN_MIN terisi).
 - LC dobel di sheet di-dedupe per (site, LC). Data ditampilkan s/d H-1.
 """
 import datetime, re
@@ -26,6 +29,7 @@ SOKEN_TAB  = "SOKEN SDC"
 DATA_START = datetime.date(2026, 5, 1)
 MPP_START  = datetime.date(2026, 10, 1)   # roster SOKEN = snapshot terkini, tdk berlaku mundur jauh
 LONG_IDLE  = 5
+ODD_CBM    = 3
 EPOCH = datetime.date(1899, 12, 30)
 
 # key, nama tab, kode WMS, kata kunci di Alokasi Site Master Asset
@@ -73,9 +77,10 @@ def parse_stamp(v):
     """Tanggal dari kolom jam (TANGGALMUAT / Check In). Teks di sheet berformat 'YYYY-MM-DD hh:mm' atau US 'M/D/YYYY hh:mm'."""
     d = parse_date(v)
     if d: return d
-    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})", txt(v))
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})\b", txt(v))
     if not m: return None
-    try: return datetime.date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+    y = int(m.group(3)); y += 2000 if y < 100 else 0
+    try: return datetime.date(y, int(m.group(1)), int(m.group(2)))
     except ValueError: return None
 
 
@@ -107,23 +112,66 @@ COLS = {"lc": "LC", "site": "site", "carrier": "CARRIERID", "nopol": "NOPOL", "s
         "dp": "Stop", "cbm": "CBM", "cap": "CBM ARMADA", "do": "TOTAL DO", "drv": "DriverId", "drvn": "DriverName",
         "crw": "Crew1Id", "crwn": "Crew1Name", "date": "PLANDELIVERYDATE", "sla": "SLA Check In", "ujp": "UJP",
         "muat": "TANGGALMUAT", "cin": "Check In"}
+COLS_OPT = {"ship": "Reqshipto1", "jalur": "Jalur", "line": "SHIPPINGLINE"}
 
 
-def read_tab(values):
-    """values = [header, *rows] -> list of dict (kolom dicari by nama header persis)."""
+def read_tab(values, lc_first=False):
+    """values = [header, *rows] -> list of dict (kolom dicari by nama header persis).
+    lc_first: nomor LC ada di kolom pertama walau header-nya TRANSNO / TANGGAL (sheet Barat)."""
     if not values: return []
     head = [txt(h).upper() for h in values[0]]
+    if lc_first: head[0] = "LC"
     missing = [h for h in COLS.values() if h.upper() not in head]
     if missing: raise RuntimeError(f"kolom tidak ketemu: {missing}")
     ix = {k: head.index(h.upper()) for k, h in COLS.items()}
+    ix.update({k: head.index(h.upper()) for k, h in COLS_OPT.items() if h.upper() in head})
     out = []
     for r in values[1:]:
         g = lambda k: r[ix[k]] if ix[k] < len(r) else ""
         lc = txt(g("lc")).upper()
         d = parse_date(g("date"))
         if not re.match(r"^\d{6}", lc) or not d: continue
-        out.append({**{k: g(k) for k in COLS}, "lc": lc, "date": d})
+        out.append({**{k: g(k) for k in ix}, "lc": lc, "date": d})
     return out
+
+
+HUB_CODE = {"H056": "Balikpapan", "H059": "Palangkaraya", "J753": "Singkawang", "J784": "Ketapang"}
+
+
+def hub_dest(r):
+    """Tujuan hub sebuah LC, atau None kalau bukan kiriman hub."""
+    code = txt(r.get("ship")).upper()
+    if r["lc"][6:7] != "H" and code != "J784": return None
+    if code in HUB_CODE: return HUB_CODE[code]
+    t = (txt(r.get("jalur")) + " " + txt(r.get("line"))).upper()
+    return next((n for n in HUB_CODE.values() if n.upper() in t), "Lainnya")
+
+
+def barat_type(r):
+    if hub_dest(r): return "hub"
+    return {"C": "customer", "L": "customer", "D": "store", "T": "store"}.get(r["lc"][6:7], "other")
+
+
+TIMUR = {"sites": SITES, "start": DATA_START, "mpp_start": MPP_START, "type": lambda r: delivery_type(r["carrier"]),
+         "backup": BACKUP_TAB, "by_code": False, "lc_first": False, "cin_min": 0, "min_run": 1, "alok": None}
+
+BARAT_SPREADSHEET_ID = "1ROYvCgg55dxg4UYz3a3Y_AUIGy0lHQaZuthwwQLjSM4"
+CIN_MIN = 0.2
+BARAT = {
+    "sites": [("BANJARMASIN", "BANJARMASIN", "WMWHSE7", ""), ("SAMARINDA", "SAMARINDA", "WMWHSE9", ""),
+              ("PONTIANAK", "PONTIANAK", "WMWHSE15", ""), ("BATAM", "BATAM", "WMWHSE8", ""),
+              ("NAGOYA", "NAGOYA", "WMWHSE13", ""), ("TARAKAN", "TARAKAN", "WMWHSE29", ""),
+              ("PANGKALPINANG", "PANGKAL PINANG", "WMWHSE27", "")],
+    "start": datetime.date(2026, 10, 1), "mpp_start": datetime.date(2026, 10, 1), "type": barat_type,
+    "backup": None, "by_code": True,     # sebagian LC Banjarmasin/Batam tertempel di dua tab -> site ikut kode WMS
+    "lc_first": True, "cin_min": CIN_MIN,
+    "min_run": 5,                        # unit di luar roster dianggap aset site kalau jalan >= 5 hari di bulan itu
+    # Alokasi Site di Master Asset: armada Nagoya = AHI/FBI BATAM
+    "alok": {"BANJARMASIN": ("SDC HCI BANJARMASIN", "SDC AHI BANJARMASIN", "SDC FBI BANJAR"), "SAMARINDA": ("SDC HCI SAMARINDA", "SDC AHI SAMARINDA", "SDC FBI SAMARINDA"),
+             "PONTIANAK": ("SDC HCI PONTIANAK", "SDC AHI PONTIANAK", "SDC FBI PONTIANAK"), "BATAM": ("SDC HCI BATAM",),
+             "NAGOYA": ("SDC AHI BATAM", "SDC FBI BATAM"), "TARAKAN": ("SDC HCI TARAKAN", "SDC AHI TARAKAN"),
+             "PANGKALPINANG": ("SDC HCI PANGKAL", "SDC AHI PANGKAL", "SDC FBI PANGKAL")},
+}
 
 
 def read_soken(values):
@@ -148,18 +196,33 @@ def _month_iter(a, b):
         if m > 12: y, m = y + 1, 1
 
 
-def build_payload(tabs, soken_values, master_months, master_windows, today, timestamp):
+def build_payload(tabs, soken_values, master_months, master_windows, today, timestamp, cfg=TIMUR):
     """tabs = {nama_tab: values}. today = tanggal WIB (data dipotong s/d H-1)."""
     end = today - datetime.timedelta(days=1)
+    SITES, DATA_START, MPP_START = cfg["sites"], cfg["start"], cfg["mpp_start"]
+    CODE2SITE = {c: k for k, _, c, _ in SITES}
+
+    def is_site(alok, key, kw):
+        a = alok.upper()
+        return a.startswith(cfg["alok"][key]) if cfg["alok"] else a.startswith("SDC") and kw in a
 
     # 1) Kumpulkan LC. Bulan yg sudah ada di tab site -> backup diabaikan utk bulan itu. Dedupe per LC.
     by_site, dup, status_open = {}, {}, {}
     backup = defaultdict(list)
-    for r in read_tab(tabs.get(BACKUP_TAB) or []):
+    for r in read_tab(tabs.get(cfg["backup"]) or []):
         k = CODE2SITE.get(txt(r["site"]).upper())
         if k: backup[k].append(r)
+    live_by = {k: read_tab(tabs.get(t) or [], cfg["lc_first"]) for k, t, _, _ in SITES}
+    if cfg["by_code"]:
+        pool = defaultdict(list)
+        for home in (False, True):               # salinan di tab site sendiri menang (dibaca terakhir)
+            for k, rows in live_by.items():
+                for r in rows:
+                    own = CODE2SITE.get(txt(r["site"]).upper(), k)
+                    if (own == k) == home: pool[own].append(r)
+        live_by = pool
     for key, tab, _, _ in SITES:
-        live = read_tab(tabs.get(tab) or [])
+        live = live_by[key]
         live_months = {r["date"].strftime("%Y-%m") for r in live}
         rows = [r for r in backup[key] if r["date"].strftime("%Y-%m") not in live_months] + live
         rows = [r for r in rows if DATA_START <= r["date"] <= end]
@@ -175,13 +238,13 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
     # 2) Roster armada per bulan (Master Asset) + backfill unit yg jalan tapi hilang dari roster bulan tsb
     site_meta, fleet, daily, notes = [], [], [], []
     roster = read_soken(soken_values or [])
+    hub = defaultdict(lambda: [0, 0]); odd = []
     ever = defaultdict(dict)
     month_roster = defaultdict(lambda: defaultdict(set))
     for mk, st in master_months.items():
         for alok, types in st.items():
-            if not alok.upper().startswith("SDC"): continue
             for key, _, _, kw in SITES:
-                if kw not in alok.upper(): continue
+                if not is_site(alok, key, kw): continue
                 for typ, nps in types.items():
                     if typ == "PASSENGER": continue
                     for n in nps:
@@ -189,7 +252,7 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 
     def window(key, kw, mk, n):
         for alok, w in (master_windows.get(mk) or {}).items():
-            if alok.upper().startswith("SDC") and kw in alok.upper():
+            if is_site(alok, key, kw):
                 for np_, fromto in w.items():
                     if norm_nopol(np_) == n: return fromto
         return (None, None)
@@ -223,7 +286,7 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
                     wf, wt = window(key, kw, mk, n)
                     if wf: a = max(a, datetime.date.fromisoformat(wf))
                     if wt: b = min(b, datetime.date.fromisoformat(wt))
-                elif any(a <= d <= b for d in run):
+                elif sum(a <= d <= b for d in run) >= cfg["min_run"]:
                     a = max(a, first_run); imputed.append(mk)
                 else: continue
                 d = a
@@ -243,16 +306,23 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
         # 3) Agregat harian
         people = set(roster.get(key, [])); alias = ID_ALIAS.get(key, {})
         agg = defaultdict(lambda: defaultdict(float)); who = defaultdict(set)
+        # site-bulan dgn Check In hampir kosong: SLA & Loading H-1 tidak dihitung (bukan 0%)
+        fill = defaultdict(lambda: [0, 0])
+        for r in rows: f = fill[r["date"].strftime("%Y-%m")]; f[0] += 1; f[1] += bool(txt(r["cin"]))
+        nocin = {m for m, (n, k) in fill.items() if k < cfg["cin_min"] * n}
         for r in rows:
-            a = agg[r["date"]]; td = delivery_type(r["carrier"]); internal = txt(r["type"]).upper().startswith("INT")
+            a = agg[r["date"]]; td = cfg["type"](r); internal = txt(r["type"]).upper().startswith("INT")
             do = num(r["do"]) or 0
             a["ti" if internal else "te"] += 1
             a["dc" if td == "customer" else "ds" if td == "store" else "do"] += do
-            sla = txt(r["sla"]).upper()
+            if td == "hub":
+                a["ht"] += 1; a["hd"] += do; hub[(si, didx[r["date"]], hub_dest(r))][0] += 1; hub[(si, didx[r["date"]], hub_dest(r))][1] += do
+            has_cin = r["date"].strftime("%Y-%m") not in nocin
+            sla = txt(r["sla"]).upper() if has_cin else ""
             if sla == "HIT": a["sh"] += 1
             elif sla in ("MIS", "MISS"): a["sm"] += 1
             h1 = r["date"] - datetime.timedelta(days=1)
-            if parse_stamp(r["muat"]) == h1:
+            if has_cin and parse_stamp(r["muat"]) == h1:
                 cin = parse_stamp(r["cin"])
                 a["hn"] += 1; a["hk"] += bool(cin and cin <= h1)
             if not internal: continue
@@ -260,7 +330,10 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
                 a["ct"] += 1; a["cd"] += do; a["cp"] += num(r["dp"]) or 0
             elif td == "store":
                 cbm, cap = num(r["cbm"]), num(r["cap"])
-                if cbm is not None and cap: a["ol"] += cbm; a["oc"] += cap
+                if cbm is not None and cap:
+                    # CBM > 3x kapasitas pasti salah input (umumnya koma desimal hilang) -> keluar dari OLF, dicatat
+                    if cbm > ODD_CBM * cap: odd.append([si, didx[r["date"]], r["lc"], round(cbm, 2), cap])
+                    else: a["ol"] += cbm; a["oc"] += cap
             u = num(r["ujp"]) or 0
             if u > 0: a["uj"] += u; a["un"] += 1
             for i, nm in ((r["drv"], r["drvn"]), (r["crw"], r["crwn"])):
@@ -270,15 +343,15 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
             if d >= MPP_START: a["mp"] = len(who[d])
             daily.append([si, didx[d]] + [round(a[k], 2) if a[k] % 1 else int(a[k]) for k in DAILY_KEYS])
         site_meta.append({"key": key, "start": start.isoformat(), "last": last.isoformat(),
-                          "roster": len(people), "dup": dup[key], "open": status_open[key]})
-    return {"timestamp": timestamp, "date0": DATA_START.isoformat(), "days": len(dates), "mpp_start": MPP_START.isoformat(),
+                          "roster": len(people), "dup": dup[key], "open": status_open[key], "nocin": sorted(nocin)})
+    return {"odd": odd, "hub": [[*k, t, round(d)] for k, (t, d) in sorted(hub.items())], "timestamp": timestamp, "date0": DATA_START.isoformat(), "days": len(dates), "mpp_start": MPP_START.isoformat(),
             "long_idle": LONG_IDLE, "sites": site_meta, "keys": DAILY_KEYS, "daily": daily, "fleet": fleet, "imputed": notes}
 
 
 # ti/te trip internal/external; dc/ds/do DO customer/store/lain; sh/sm SLA hit/miss; ct/cd/cp trip/DO/DP customer internal;
 # ol/oc CBM/kapasitas store internal; uj/un total UJP / jumlah LC ber-UJP; mp orang jalan;
-# hn/hk LC req stuffing H-1 / yg check in-nya paling lambat H-1
-DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk"]
+# hn/hk LC req stuffing H-1 / yg check in-nya paling lambat H-1; ht/hd trip / DO hub (sudah termasuk di ti+te / do)
+DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk", "ht", "hd"]
 
 
 def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
@@ -288,3 +361,13 @@ def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
         valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
     tabs = {n: v.get("values", []) for n, v in zip(names, res)}
     return build_payload(tabs, res[-1].get("values", []), master_months, master_windows, now_wib.date(), timestamp)
+
+
+def fetch_barat(service, master_months, master_windows, now_wib, timestamp):
+    names = [t for _, t, _, _ in BARAT["sites"]]
+    res = service.spreadsheets().values().batchGet(
+        spreadsheetId=BARAT_SPREADSHEET_ID, ranges=[f"'{n}'!A:BR" for n in names],
+        valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
+    tabs = {n: v.get("values", []) for n, v in zip(names, res)}
+    # Roster soken Barat belum ada -> MPP kosong. Kalau tab-nya sudah ada, kirim isinya sbg argumen ke-2.
+    return build_payload(tabs, [], master_months, master_windows, now_wib.date(), timestamp, BARAT)
