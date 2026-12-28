@@ -1292,18 +1292,19 @@ def build():
         print(f"  ✗ Master Asset: {e}")
         master_asset = {}
 
-    # SDC Timur — data & aturan terpisah dari NDC/RDC (lihat scripts/sdc_timur.py).
+    # SDC Timur & Barat — data & aturan terpisah dari NDC/RDC (lihat scripts/sdc_timur.py).
     # Kalau gagal, file lama dibiarkan supaya dashboard NDC/RDC tetap ke-build.
-    print("  Fetching SDC Timur...")
-    try:
-        import sdc_timur
-        sdc_payload = sdc_timur.fetch_payload(service, master_asset, MASTER_ASSET_WINDOWS, now_wib, timestamp)
-        sdc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data_SDC_TIMUR.json')
-        with open(sdc_path, 'w', encoding='utf-8') as f:
-            json.dump(sdc_payload, f, ensure_ascii=False, separators=(',',':'))
-        print(f"  ✓ SDC Timur: {len(sdc_payload['daily'])} site-hari, {len(sdc_payload['fleet'])} nopol")
-    except Exception as e:
-        print(f"  ✗ SDC Timur: {e} — pakai data_SDC_TIMUR.json sebelumnya")
+    import sdc_timur
+    for sdc_name, sdc_fetch in (("TIMUR", sdc_timur.fetch_payload), ("BARAT", sdc_timur.fetch_barat)):
+        print(f"  Fetching SDC {sdc_name}...")
+        try:
+            sdc_payload = sdc_fetch(service, master_asset, MASTER_ASSET_WINDOWS, now_wib, timestamp)
+            sdc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', f'data_SDC_{sdc_name}.json')
+            with open(sdc_path, 'w', encoding='utf-8') as f:
+                json.dump(sdc_payload, f, ensure_ascii=False, separators=(',',':'))
+            print(f"  ✓ SDC {sdc_name}: {len(sdc_payload['daily'])} site-hari, {len(sdc_payload['fleet'])} nopol")
+        except Exception as e:
+            print(f"  ✗ SDC {sdc_name}: {e} — pakai data_SDC_{sdc_name}.json sebelumnya")
 
     print("  Fetching NOPOL-level pilot data (Jababeka/Cikupa)...")
     today_iso_wib = now_wib.date().isoformat()
