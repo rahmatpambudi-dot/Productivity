@@ -194,13 +194,16 @@ def name_key(v):
 
 
 def read_soken_barat(values):
-    """List MPP Barat (header SITE, NIK, NAMA, JOB TITLE, KETERANGAN; urutan kolom bebas).
+    """List MPP Barat (header SITE, NIK, NAMA, JOB TITLE, KETERANGAN; urutan kolom bebas kalau ada header).
     Baris selain 'SDC <site>' (mis. RDC Tamora) dan yg KETERANGAN-nya RESIGN dilewati. -> {site: {NIK: nama}}"""
     keys, out, ix = {k for k, *_ in BARAT["sites"]}, defaultdict(dict), None
     for r in values:
         c = [txt(x).upper() for x in r]
         if "NIK" in c and "SITE" in c: ix = {h: i for i, h in enumerate(c) if h}; continue
-        if not ix: continue
+        if not ix:                               # tanpa header: urutan SITE, NIK, NAMA, JOB TITLE, BU, KETERANGAN
+            j = next((i for i, x in enumerate(c) if re.search(r"\bSDC\s", x)), None)
+            if j is None or len(c) < j + 4 or "DRIVER" not in c[j + 3]: continue
+            ix = {h: j + i for i, h in enumerate(("SITE", "NIK", "NAMA", "JOB TITLE", "BU", "KETERANGAN"))}
         g = lambda h: c[ix[h]] if h in ix and ix[h] < len(c) else ""
         m = re.search(r"\bSDC\s+(.+)$", g("SITE")); key = m.group(1).replace(" ", "") if m else None
         if key in keys and g("NIK") and "DRIVER" in g("JOB TITLE") and "RESIGN" not in g("KETERANGAN"):
@@ -411,11 +414,19 @@ def fetch_barat(service, master_months, master_windows, now_wib, timestamp):
         spreadsheetId=BARAT_SPREADSHEET_ID, ranges=[f"'{n}'!A:BR" for n in names],
         valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
     tabs = {n: v.get("values", []) for n, v in zip(names, res)}
-    # List MPP dibaca dari tab "SOKEN SDC" di sheet Barat (nama & NIK tidak ditaruh di repo). Tab belum ada -> MPP kosong.
+    # List MPP dibaca dari tab yg namanya mengandung "SOKEN" di sheet Barat (nama & NIK tidak ditaruh di repo).
+    soken = []
     try:
-        soken = service.spreadsheets().values().get(spreadsheetId=BARAT_SPREADSHEET_ID, range=f"'{SOKEN_TAB}'!A:Z",
+        meta = service.spreadsheets().get(spreadsheetId=BARAT_SPREADSHEET_ID, fields="sheets.properties.title").execute()
+        titles = [x["properties"]["title"] for x in meta.get("sheets", [])]
+        for t in (x for x in titles if "SOKEN" in x.upper()):
+            q = t.replace("'", "''")
+            v = service.spreadsheets().values().get(spreadsheetId=BARAT_SPREADSHEET_ID, range=f"'{q}'!A:Z",
                                                     valueRenderOption="UNFORMATTED_VALUE").execute().get("values", [])
-        print("  Soken Barat:", {k: len(v) for k, v in read_soken_barat(soken).items()} or f"tab '{SOKEN_TAB}' tidak terbaca (cek header SITE, NIK, NAMA, JOB TITLE)")
+            n = {k: len(x) for k, x in read_soken_barat(v).items()}
+            print(f"  Soken Barat, tab '{t}': {n or 'tidak ada baris SDC yang terbaca'}")
+            if n: soken = v; break
+        else: print("  Soken Barat: tidak ada tab SOKEN yang terbaca, MPP dikosongkan")
     except Exception as e:
-        soken = []; print(f"  Tab '{SOKEN_TAB}' di sheet Barat belum bisa dibaca, MPP dikosongkan ({type(e).__name__})")
+        print(f"  Soken Barat gagal dibaca, MPP dikosongkan ({type(e).__name__})")
     return build_payload(tabs, soken, master_months, master_windows, now_wib.date(), timestamp, BARAT)
