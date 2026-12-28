@@ -162,7 +162,7 @@ BARAT = {
               ("PONTIANAK", "PONTIANAK", "WMWHSE15", ""), ("BATAM", "BATAM", "WMWHSE8", ""),
               ("NAGOYA", "NAGOYA", "WMWHSE13", ""), ("TARAKAN", "TARAKAN", "WMWHSE29", ""),
               ("PANGKALPINANG", "PANGKAL PINANG", "WMWHSE27", "")],
-    "start": datetime.date(2026, 10, 1), "mpp_start": datetime.date(2026, 10, 1), "type": barat_type,
+    "start": datetime.date(2026, 10, 1), "mpp_start": datetime.date(2026, 12, 1), "type": barat_type,   # list MPP = posisi Des 2026
     "backup": None, "by_code": True,     # sebagian LC Banjarmasin/Batam tertempel di dua tab -> site ikut kode WMS
     "lc_first": True, "cin_min": CIN_MIN,
     "min_run": 5,                        # unit di luar roster dianggap aset site kalau jalan >= 5 hari di bulan itu
@@ -186,6 +186,46 @@ def read_soken(values):
             nip = ID_ALIAS.get(cur, {}).get(nip, nip)
             if nip not in roster[cur]: roster[cur].append(nip)
     return dict(roster)
+
+
+def name_key(v):
+    """Nama tanpa gelar & tanda baca, urutan kata diabaikan ('SIRAIT RIZAL' = 'RIZAL SIRAIT')."""
+    return " ".join(sorted(re.sub(r"[^A-Z ]", " ", txt(v).upper().split(",")[0]).split()))
+
+
+def read_soken_barat(values):
+    """List MPP Barat (header SITE, NIK, NAMA, JOB TITLE, KETERANGAN; urutan kolom bebas).
+    Baris selain 'SDC <site>' (mis. RDC Tamora) dan yg KETERANGAN-nya RESIGN dilewati. -> {site: {NIK: nama}}"""
+    keys, out, ix = {k for k, *_ in BARAT["sites"]}, defaultdict(dict), None
+    for r in values:
+        c = [txt(x).upper() for x in r]
+        if "NIK" in c and "SITE" in c: ix = {h: i for i, h in enumerate(c) if h}; continue
+        if not ix: continue
+        g = lambda h: c[ix[h]] if h in ix and ix[h] < len(c) else ""
+        m = re.search(r"\bSDC\s+(.+)$", g("SITE")); key = m.group(1).replace(" ", "") if m else None
+        if key in keys and g("NIK") and "DRIVER" in g("JOB TITLE") and "RESIGN" not in g("KETERANGAN"):
+            out[key][g("NIK")] = g("NAMA")
+    return dict(out)
+
+
+BARAT["soken"] = read_soken_barat
+
+
+def soken_matcher(people):
+    """Cari NIK roster dari ID + nama di LC: NIK sama -> nama sama -> nama panggilan (hanya kalau cocok ke 1 orang)."""
+    full, word = defaultdict(set), defaultdict(set)
+    for nik, nm in people.items():
+        full[name_key(nm)].add(nik)
+        for w in name_key(nm).split(): word[w].add(nik)
+    one = lambda x: next(iter(x)) if len(x) == 1 else None
+    def find(i, nm):
+        i = txt(i).upper()
+        if i in people: return i
+        hit = one(full.get(name_key(nm), ())) if name_key(nm) else None
+        if hit: return hit
+        nick = name_key(i or nm)
+        return one(full.get(nick, ())) or one(word.get(nick, ())) if nick and not re.search(r"\d{4}", i) else None
+    return find
 
 
 def _month_iter(a, b):
@@ -237,7 +277,7 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 
     # 2) Roster armada per bulan (Master Asset) + backfill unit yg jalan tapi hilang dari roster bulan tsb
     site_meta, fleet, daily, notes = [], [], [], []
-    roster = read_soken(soken_values or [])
+    roster = cfg.get("soken", read_soken)(soken_values or [])
     hub = defaultdict(lambda: [0, 0]); odd = []
     ever = defaultdict(dict)
     month_roster = defaultdict(lambda: defaultdict(set))
@@ -305,6 +345,7 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 
         # 3) Agregat harian
         people = set(roster.get(key, [])); alias = ID_ALIAS.get(key, {})
+        find = soken_matcher(roster[key]) if isinstance(roster.get(key), dict) else None
         agg = defaultdict(lambda: defaultdict(float)); who = defaultdict(set)
         # site-bulan dgn Check In hampir kosong: SLA & Loading H-1 tidak dihitung (bukan 0%)
         fill = defaultdict(lambda: [0, 0])
@@ -337,7 +378,8 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
             u = num(r["ujp"]) or 0
             if u > 0: a["uj"] += u; a["un"] += 1
             for i, nm in ((r["drv"], r["drvn"]), (r["crw"], r["crwn"])):
-                p = txt(i).upper() or txt(nm).upper(); p = alias.get(p, p)
+                if find: p = find(i, nm)
+                else: p = txt(i).upper() or txt(nm).upper(); p = alias.get(p, p)
                 if p in people: who[r["date"]].add(p)
         for d, a in sorted(agg.items()):
             if d >= MPP_START: a["mp"] = len(who[d])
@@ -369,5 +411,11 @@ def fetch_barat(service, master_months, master_windows, now_wib, timestamp):
         spreadsheetId=BARAT_SPREADSHEET_ID, ranges=[f"'{n}'!A:BR" for n in names],
         valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
     tabs = {n: v.get("values", []) for n, v in zip(names, res)}
-    # Roster soken Barat belum ada -> MPP kosong. Kalau tab-nya sudah ada, kirim isinya sbg argumen ke-2.
-    return build_payload(tabs, [], master_months, master_windows, now_wib.date(), timestamp, BARAT)
+    # List MPP dibaca dari tab "SOKEN SDC" di sheet Barat (nama & NIK tidak ditaruh di repo). Tab belum ada -> MPP kosong.
+    try:
+        soken = service.spreadsheets().values().get(spreadsheetId=BARAT_SPREADSHEET_ID, range=f"'{SOKEN_TAB}'!A:Z",
+                                                    valueRenderOption="UNFORMATTED_VALUE").execute().get("values", [])
+        print("  Soken Barat:", {k: len(v) for k, v in read_soken_barat(soken).items()} or f"tab '{SOKEN_TAB}' tidak terbaca (cek header SITE, NIK, NAMA, JOB TITLE)")
+    except Exception as e:
+        soken = []; print(f"  Tab '{SOKEN_TAB}' di sheet Barat belum bisa dibaca, MPP dikosongkan ({type(e).__name__})")
+    return build_payload(tabs, soken, master_months, master_windows, now_wib.date(), timestamp, BARAT)
