@@ -356,6 +356,19 @@ body.export-mode #exitExport { display:block; }
       <div class="s-sub-item" id="sdc-LOMBOK" onclick="openSDC('LOMBOK')"><span class="s-sub-dot"></span>Lombok</div>
       <div class="s-sub-item" id="sdc-KUPANG" onclick="openSDC('KUPANG')"><span class="s-sub-dot"></span>Kupang</div>
     </div>
+    <div class="s-item parent" id="sdcb-ALL" onclick="openSDC('ALL','BARAT')">
+      <span style="display:flex;align-items:center;gap:0"><span class="s-dot" style="background:#0d9488"></span>SDC Barat</span>
+      <span class="s-chevron" id="chv-grp-sdcb">▼</span>
+    </div>
+    <div class="s-group collapsed" id="grp-sdcb">
+      <div class="s-sub-item" id="sdcb-BANJARMASIN" onclick="openSDC('BANJARMASIN','BARAT')"><span class="s-sub-dot"></span>Banjarmasin</div>
+      <div class="s-sub-item" id="sdcb-SAMARINDA" onclick="openSDC('SAMARINDA','BARAT')"><span class="s-sub-dot"></span>Samarinda</div>
+      <div class="s-sub-item" id="sdcb-PONTIANAK" onclick="openSDC('PONTIANAK','BARAT')"><span class="s-sub-dot"></span>Pontianak</div>
+      <div class="s-sub-item" id="sdcb-BATAM" onclick="openSDC('BATAM','BARAT')"><span class="s-sub-dot"></span>Batam</div>
+      <div class="s-sub-item" id="sdcb-NAGOYA" onclick="openSDC('NAGOYA','BARAT')"><span class="s-sub-dot"></span>Nagoya</div>
+      <div class="s-sub-item" id="sdcb-TARAKAN" onclick="openSDC('TARAKAN','BARAT')"><span class="s-sub-dot"></span>Tarakan</div>
+      <div class="s-sub-item" id="sdcb-PANGKALPINANG" onclick="openSDC('PANGKALPINANG','BARAT')"><span class="s-sub-dot"></span>Pangkal Pinang</div>
+    </div>
   </div>
   <div style="flex:0 0 64px"></div>
 </aside>
@@ -7413,17 +7426,23 @@ function renderRitTypePanel(start, end) {
 
 </script>
 <script>
-// ══ SDC TIMUR ═══════════════════════════════════════════════════
-// View terpisah: data sendiri (data_SDC_TIMUR.json dari scripts/sdc_timur.py), TIDAK masuk ke angka NDC/RDC.
+// ══ SDC TIMUR & BARAT ═══════════════════════════════════════════════════
+// View terpisah: data sendiri per wilayah (data_SDC_TIMUR/BARAT.json dari scripts/sdc_timur.py), TIDAK masuk ke angka NDC/RDC.
 // Hari operasional 7 hari (Minggu & libur dihitung). Avl & MPP = basis LC. Total = total-to-total.
-var SDC_DATA = null, SDC_ERR = null, SDC_LOADING = null, SDC_SITE = 'ALL', SDC_JUMP = '';
-var SDC_LBL = { ALL:'Semua SDC Timur', MANADO:'Manado', PALU:'Palu', KENDARI:'Kendari', AMBON:'Ambon', TERNATE:'Ternate', ABEPURA:'Abepura', SORONG:'Sorong', LOMBOK:'Lombok', KUPANG:'Kupang' };
+var SDC_STORE = {}, SDC_DATA = null, SDC_ERR = null, SDC_LOADING = {}, SDC_REG = 'TIMUR', SDC_SITE = 'ALL', SDC_JUMP = '';
+var SDC_REGS = { TIMUR:{ name:'SDC Timur', id:'sdc-', grp:'grp-sdc' }, BARAT:{ name:'SDC Barat', id:'sdcb-', grp:'grp-sdcb' } };
+var SDC_LBL = { MANADO:'Manado', PALU:'Palu', KENDARI:'Kendari', AMBON:'Ambon', TERNATE:'Ternate', ABEPURA:'Abepura', SORONG:'Sorong', LOMBOK:'Lombok', KUPANG:'Kupang',
+  BANJARMASIN:'Banjarmasin', SAMARINDA:'Samarinda', PONTIANAK:'Pontianak', BATAM:'Batam', NAGOYA:'Nagoya', TARAKAN:'Tarakan', PANGKALPINANG:'Pangkal Pinang' };
+function sdcName() { return SDC_REGS[SDC_REG].name; }
+function sdcSiteName() { return SDC_SITE === 'ALL' ? 'Semua ' + sdcName() : SDC_LBL[SDC_SITE]; }
+function sdcPick(reg) { SDC_REG = reg; SDC_DATA = SDC_STORE[reg] || null; SDC_ERR = null; }
 
 function sdcLoad() {
-  if (SDC_LOADING) return SDC_LOADING;
+  var reg = SDC_REG, file = 'data_SDC_' + reg + '.json';
+  if (SDC_LOADING[reg]) return SDC_LOADING[reg];
   SDC_ERR = null;
-  SDC_LOADING = fetch('data_SDC_TIMUR.json?v=' + dataVer()).then(function(r) {
-    if (!r.ok) throw new Error('data_SDC_TIMUR.json belum ada');
+  SDC_LOADING[reg] = fetch(file + '?v=' + dataVer()).then(function(r) {
+    if (!r.ok) throw new Error(file + ' belum ada');
     return r.json();
   }).then(function(j) {
     j.dates = [];
@@ -7431,23 +7450,24 @@ function sdcLoad() {
     j.sun = j.dates.map(function(x){ return new Date(x + 'T00:00:00').getDay() === 0; });
     j.day = j.sites.map(function(){ return {}; });
     j.daily.forEach(function(r) { var o = {}; j.keys.forEach(function(k, i){ o[k] = r[i + 2]; }); j.day[r[0]][r[1]] = o; });
-    SDC_DATA = j;
-  }).catch(function(e) { SDC_ERR = e.message; }).then(function() { SDC_LOADING = null; if (currentNav === 'sdc') render(); });
-  return SDC_LOADING;
+    SDC_STORE[reg] = j; if (SDC_REG === reg) SDC_DATA = j;
+  }).catch(function(e) { if (SDC_REG === reg) SDC_ERR = e.message; }).then(function() { SDC_LOADING[reg] = null; if (currentNav === 'sdc' && SDC_REG === reg) render(); });
+  return SDC_LOADING[reg];
 }
 
-function openSDC(site) {
+function openSDC(site, reg) {
+  sdcPick(reg || 'TIMUR');
   SDC_SITE = site; currentNav = 'sdc'; SDC_JUMP = '';
   render();
 }
 function sdcSidebar(on) {
   ['siteSelect', 'btnFM'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = on ? 'none' : ''; });
-  var g = document.getElementById('grp-sdc'), c = document.getElementById('chv-grp-sdc');
+  var G = SDC_REGS[SDC_REG], g = document.getElementById(G.grp), c = document.getElementById('chv-' + G.grp);
   if (on) {
     document.querySelectorAll('.s-item, .s-sub-item').forEach(function(el){ el.classList.remove('active'); });
-    var a = document.getElementById('sdc-' + SDC_SITE); if (a) a.classList.add('active');
+    var a = document.getElementById(G.id + SDC_SITE); if (a) a.classList.add('active');
     if (g) { g.classList.add('expanded'); g.classList.remove('collapsed'); } if (c) c.classList.add('open');
-  } else document.querySelectorAll('[id^=sdc-]').forEach(function(el){ el.classList.remove('active'); });
+  } else document.querySelectorAll('[id^=sdc-],[id^=sdcb-]').forEach(function(el){ el.classList.remove('active'); });
 }
 
 // Agregat total-to-total. sites = index site, a..b = index hari (inklusif)
@@ -7482,14 +7502,28 @@ function sdcAggW(wins) {
   return z;
 }
 
+function sdcHub(sites, a, b) {
+  var m = {};
+  (SDC_DATA.hub || []).forEach(function(r) {
+    if (sites.indexOf(r[0]) < 0 || r[1] < a || r[1] > b) return;
+    var k = r[2] + '|' + r[0], o = m[k] || (m[k] = { dest:r[2], from:SDC_LBL[SDC_DATA.sites[r[0]].key], t:0, d:0 }); o.t += r[3]; o.d += r[4];
+  });
+  return Object.values(m).sort(function(x, y){ return y.t - x.t; });
+}
+// Site yang Check In-nya kosong di rentang hari a..b (Loading H-1 & On Time tidak dihitung)
+function sdcNoCin(sites, a, b) {
+  var D = SDC_DATA, lo = D.dates[a].slice(0,7), hi = D.dates[b].slice(0,7);
+  return sites.filter(function(s){ return (D.sites[s].nocin || []).some(function(m){ return m >= lo && m <= hi; }); }).map(function(s){ return SDC_LBL[D.sites[s].key]; });
+}
+
 function renderSDC() {
   sdcSidebar(true);
   Object.values(charts).forEach(function(c){ try { c.destroy(); } catch (e) {} }); charts = {};
   var host = document.getElementById('content'), title = document.getElementById('topTitle');
-  title.textContent = 'SDC Timur — ' + SDC_LBL[SDC_SITE];
+  title.textContent = sdcName() + ' — ' + sdcSiteName();
   if (!SDC_DATA) {
     if (SDC_ERR) { host.innerHTML = '<div class="loading"><p style="color:var(--red)">⚠ ' + SDC_ERR + '</p><button class="btn-apply" onclick="SDC_ERR=null;render()">Coba lagi</button></div>'; return; }
-    host.innerHTML = '<div class="loading"><div class="spinner"></div><p>Memuat data SDC Timur...</p></div>'; sdcLoad(); return;
+    host.innerHTML = '<div class="loading"><div class="spinner"></div><p>Memuat data ' + sdcName() + '...</p></div>'; sdcLoad(); return;
   }
   var D = SDC_DATA, last = D.dates[D.days - 1], R = getRange();
   // Periode di luar data SDC (mis. default dashboard) → pindah ke bulan terakhir yg ada datanya
@@ -7497,22 +7531,22 @@ function renderSDC() {
     var y = +last.slice(0,4), m = +last.slice(5,7);
     document.getElementById('startDate').value = last.slice(0,8) + '01';
     document.getElementById('endDate').value = last.slice(0,8) + String(new Date(y, m, 0).getDate()).padStart(2,'0');
-    syncMonBar(); SDC_JUMP = 'Periode sebelumnya di luar data SDC Timur, jadi dipindah ke bulan terakhir yang ada datanya.'; R = getRange();
+    syncMonBar(); SDC_JUMP = 'Periode sebelumnya di luar data ' + sdcName() + ', jadi dipindah ke bulan terakhir yang ada datanya.'; R = getRange();
   }
   var a = R.start <= D.date0 ? 0 : D.dates.indexOf(R.start), b = R.end >= last ? D.days - 1 : D.dates.indexOf(R.end);
   var fmtD = function(x, o){ return new Date(x + 'T00:00:00').toLocaleDateString('id-ID', o || { day:'2-digit', month:'short', year:'numeric' }); };
-  title.textContent = 'SDC Timur · ' + SDC_LBL[SDC_SITE] + ' — ' + fmtD(D.dates[a]) + ' s/d ' + fmtD(D.dates[b]);
+  title.textContent = sdcName() + ' · ' + sdcSiteName() + ' — ' + fmtD(D.dates[a]) + ' s/d ' + fmtD(D.dates[b]);
   var all = D.sites.map(function(_, i){ return i; });
   var sel = SDC_SITE === 'ALL' ? all : [D.sites.findIndex(function(s){ return s.key === SDC_SITE; })];
   var n = function(v, d){ return v == null || isNaN(v) ? '—' : v.toLocaleString('id-ID', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   var p = function(v, d){ return v == null ? '—' : n(v, d == null ? 1 : d) + '%'; };
-  var T = sdcAgg(sel, a, b);
+  var T = sdcAgg(sel, a, b), hasMpp = D.sites.some(function(s){ return s.roster > 0; }), hub = sdcHub(sel, a, b);
 
   var h = '';
   if (SDC_JUMP) h += '<div class="panel" style="margin-bottom:14px;padding:10px 16px;font-size:12px;color:var(--t2)">' + SDC_JUMP + '</div>';
-  if (!T.any) { host.innerHTML = h + '<div class="panel" style="padding:30px;text-align:center;color:var(--t2)">Belum ada data ' + SDC_LBL[SDC_SITE] + ' di periode ini.</div>'; return; }
+  if (!T.any) { host.innerHTML = h + '<div class="panel" style="padding:30px;text-align:center;color:var(--t2)">Belum ada data ' + sdcSiteName() + ' di periode ini.</div>'; return; }
 
-  h += '<div class="panel" style="margin-bottom:14px;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Slide ' + SDC_LBL[SDC_SITE] + '</b>' + sdcSlideBtns() + '</div>';
+  h += '<div class="panel" style="margin-bottom:14px;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Slide ' + sdcSiteName() + '</b>' + sdcSlideBtns(SDC_REG) + '</div>';
 
   // KPI
   var card = function(l, v, s, cls){ return '<div class="kpi ' + (cls || '') + '"><div class="lbl"><span>' + l + '</span></div><div class="val">' + v + '</div><div class="sub">' + s + '</div></div>'; };
@@ -7527,7 +7561,8 @@ function renderSDC() {
     + card('DP/Trip', n(T.dpTrip, 1), 'Customer, internal', 'kpi-blue')
     + card('Total Trip', n(T.trip), n(T.ti) + ' internal · ' + n(T.te) + ' external')
     + card('Total DO', n(T.DO), n(T.dc) + ' customer · ' + n(T.ds) + ' store')
-    + card('MPP Jalan', p(T.mpp), 'Basis LC · orang jalan ÷ roster')
+    + card('MPP Jalan', p(T.mpp), hasMpp ? 'Basis LC · orang jalan ÷ roster' : 'Daftar soken belum ada')
+    + (hub.length ? card('Trip Hub', n(T.ht), n(T.hd) + ' DO via hub') : '')
     + card('UJP Tercatat', T.uj ? 'Rp' + n(T.uj / 1e6, 1) + ' jt' : '—', 'Baru ' + p(T.ujpPct) + ' LC internal terisi')
     + '</div>';
 
@@ -7544,6 +7579,10 @@ function renderSDC() {
     + rowsS.map(function(r){ var m = D.sites[r.s], late = m.last && m.last < last; return line(SDC_LBL[m.key], r.z, m.last ? '<span' + (late ? ' class="bm"' : '') + '>' + fmtD(m.last, { day:'2-digit', month:'short' }) + '</span>' : '—'); }).join('')
     + (rowsS.length > 1 ? line('Total', T, '', 'sum') : '') + '</tbody></table></div>'
     + '<div style="font-size:11px;color:var(--t2);padding:10px 16px">* Avl dan MPP dihitung dari LC × Master Asset / SOKEN. Servis pendek (di bawah ' + D.long_idle + ' hari) kebaca nganggur, jadi Avl cenderung ketinggian dan Utl kerendahan. MPP = orang jalan ÷ roster SOKEN, bukan aktual ÷ kehadiran seperti NDC/RDC. Loading H-1 = LC dengan req stuffing (Tanggal Muat) H-1 yang check in paling lambat H-1; req stuffing H-0 tidak dihitung.</div></div>';
+
+  // Kiriman hub per tujuan
+  if (hub.length) h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Kiriman ke Hub</h3><span class="tag">per tujuan · Luar Kota = 1 hari</span></div><div class="tw"><table class="dt"><thead><tr><th>Tujuan</th><th>Dari</th><th>Trip</th><th>DO</th><th>DO/Trip</th></tr></thead><tbody>'
+    + hub.map(function(x){ return '<tr><td>' + x.dest + '</td><td class="num">' + x.from + '</td><td class="num">' + n(x.t) + '</td><td class="num">' + n(x.d) + '</td><td class="num">' + n(x.d / x.t, 1) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
 
   // Trend bulanan
   h += '<div class="g2"><div class="panel"><div class="ph"><h3>Utilisasi per Bulan</h3><span class="tag">semua bulan</span></div><div class="pb" style="height:230px"><canvas id="sdcUtl"></canvas></div></div>'
@@ -7588,13 +7627,17 @@ function renderSDC() {
     + '<div class="legend-strip"><span class="legend-item"><span class="legend-dot" style="background:#bbf7d0"></span>1 trip</span><span class="legend-item"><span class="legend-dot" style="background:#16a34a"></span>2 trip atau lebih</span><span class="legend-item"><span class="legend-dot" style="background:#fde68a"></span>Idle (–)</span><span class="legend-item"><span class="legend-dot" style="background:#fecaca"></span>NA: idle ≥ ' + D.long_idle + ' hari berturut-turut</span><span class="legend-item">Tanggal merah = Minggu</span></div></div>';
 
   // Catatan
+  var odd = (D.odd || []).filter(function(x){ return sel.indexOf(x[0]) >= 0 && x[1] >= a && x[1] <= b; });
+  var nocin = sdcNoCin(sel, a, b);
   var imp = D.imputed.filter(function(x){ return sel.indexOf(x.s) >= 0; }).map(function(x){ return x.n + ' ' + SDC_LBL[D.sites[x.s].key] + ' (' + x.m.map(function(m){ return MON_LBL[+m.slice(5) - 1]; }).join(', ') + ')'; });
   h += '<div class="panel"><div class="ph"><h3>Catatan Data</h3><span class="tag">update ' + D.timestamp + '</span></div><div class="pb" style="font-size:12px;color:var(--t2);line-height:1.7"><ul style="padding-left:18px">'
     + '<li>Data sampai H-1. Mulai hitung armada: ' + sel.filter(function(s){ return D.sites[s].start; }).map(function(s){ return SDC_LBL[D.sites[s].key] + ' ' + fmtD(D.sites[s].start, { day:'numeric', month:'short' }); }).join(', ') + '.</li>'
-    + '<li>Minggu dan libur nasional ikut dihitung karena SDC Timur tetap jalan. Angka NDC/RDC tidak menghitung Minggu, jadi Utl tidak bisa dibandingkan langsung.</li>'
-    + '<li>MPP baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>'
-    + '<li>UJP di sheet kebanyakan nilainya sama dengan BBM dan baru sebagian LC terisi, jadi Cost/DO dan Cost/Trip belum ditampilkan.</li>'
-    + (imp.length ? '<li>Unit yang jalan tapi belum ada di Master Asset bulan tersebut, tetap dihitung: ' + imp.join('; ') + '.</li>' : '')
+    + '<li>Minggu dan libur nasional ikut dihitung karena site SDC tetap jalan. Angka NDC/RDC tidak menghitung Minggu, jadi Utl tidak bisa dibandingkan langsung.</li>'
+    + (hasMpp ? '<li>MPP baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>' : '<li>MPP belum dihitung karena daftar soken per site belum ada.</li>')
+    + (nocin.length ? '<li>Loading H-1 dan On Time Fleet Fulfillment tidak dihitung untuk bulan yang kolom Check In-nya kosong: ' + nocin.join(', ') + '.</li>' : '')
+    + (odd.length ? '<li><b>' + odd.length + ' LC store dengan CBM salah input tidak dihitung di OLF</b> (CBM lebih dari 3× kapasitas): ' + odd.slice(0, 12).map(function(x){ return x[2] + ' ' + SDC_LBL[D.sites[x[0]].key] + ' (' + n(x[3], 2) + ' vs ' + n(x[4]) + ')'; }).join(', ') + (odd.length > 12 ? ', dan lainnya' : '') + '.</li>' : '')
+    + '<li>UJP di sheet baru sebagian LC terisi dan kebanyakan nilainya sama dengan BBM, jadi Cost/DO dan Cost/Trip belum ditampilkan.</li>'
+    + (imp.length ? '<li>Unit yang jalan tapi belum ada di Master Asset bulan tersebut, dihitung mulai LC pertamanya: ' + imp.join('; ') + '.</li>' : '')
     + '</ul></div></div>';
   host.innerHTML = h;
 
@@ -7618,12 +7661,12 @@ function renderSDC() {
   mk('sdcTrip', 'bar', [{ label:'Internal', data:mons.map(function(m){ return m.z.ti; }), backgroundColor:'#166534' }, { label:'External', data:mons.map(function(m){ return m.z.te; }), backgroundColor:'#fdba74' }], { st:true, f:function(v){ return v ? n(v) : ''; }, t:function(v){ return n(v); }, anchor:'center', align:'center', color:white });
 }
 
-// ── Slide SDC Timur: 3 slide (cover, performa, external vs unit nganggur); per site cukup 2 slide pertama. Present & PPT memakai data yang sama (sdcSlideData).
-function sdcSlideBtns() {
+// ── Slide SDC: 3 slide (cover, performa, external vs unit nganggur); per site cukup 2 slide pertama. Present & PPT memakai data yang sama (sdcSlideData).
+function sdcSlideBtns(reg) {
   var st = 'color:#fff;border:none;padding:9px 18px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;background:';
-  return '<button onclick="sdcPresent()" style="' + st + '#1e40af">▶️ Present</button><button onclick="sdcPPT()" style="' + st + '#166534">⬇️ Download PPT</button><span id="sdcPptStatus" style="font-size:12px;color:var(--t2)"></span>';
+  return '<button onclick="sdcPick(\'' + reg + '\');sdcPresent()" style="' + st + '#1e40af">▶️ Present</button><button onclick="sdcPick(\'' + reg + '\');sdcPPT()" style="' + st + '#166534">⬇️ Download PPT</button><span class="sdcMsg" data-reg="' + reg + '" style="font-size:12px;color:var(--t2)"></span>';
 }
-function sdcMsg(t) { var e = document.getElementById('sdcPptStatus'); if (e) e.textContent = t; }
+function sdcMsg(t) { document.querySelectorAll('.sdcMsg').forEach(function(e){ e.textContent = e.getAttribute('data-reg') === SDC_REG ? t : ''; }); }
 
 function sdcSlideData() {
   var D = SDC_DATA; if (!D) return null;
@@ -7639,6 +7682,7 @@ function sdcSlideData() {
   sel = sel.filter(function(s){ return D.sites[s].last; });
   // Pembanding = tanggal yang sama; site yang datanya telat dipotong sama di kedua bulan
   var pw = function(s){ var e = Math.min(b, D.dates.indexOf(D.sites[s].last)); return e < a ? [s, 0, -1] : [s, pa, toPrev(+D.dates[e].slice(8), true)]; };
+  var hasMpp = D.sites.some(function(s){ return s.roster > 0; }), nocin = sdcNoCin(sel, a, b);
   var none = sdcAggW([]);
   var rows = sel.map(function(s){ var p = hasPrev ? sdcAggW([pw(s)]) : none; return { s:s, name:SDC_LBL[D.sites[s].key], c:sdcAgg([s], a, b), p:p }; }).filter(function(r){ return r.c.any; });
   var C = sdcAgg(sel, a, b), P = hasPrev ? sdcAggW(sel.map(pw)) : none;
@@ -7656,10 +7700,10 @@ function sdcSlideData() {
   var lbl = function(x, z, k, isFull){ var mm = ml[+k.slice(5) - 1] + ' ' + k.slice(0,4); return isFull ? mm : (+x) + '–' + (+z) + ' ' + mm; };
   var isFull = full && start.slice(8) === '01';
   var late = rows.filter(function(r){ return D.sites[r.s].last < end; }).map(function(r){ return r.name + ' ' + (+D.sites[r.s].last.slice(8)) + ' ' + cur; });
-  var S = { title: SDC_SITE === 'ALL' ? 'SDC Timur' : 'SDC ' + SDC_LBL[SDC_SITE], rows:rows, C:C, P:P, hasPrev:hasPrev && P.any, idle:idle, units:units, prv:prv,
+  var S = { title: SDC_SITE === 'ALL' ? sdcName() : 'SDC ' + SDC_LBL[SDC_SITE], rows:rows, C:C, P:P, hasPrev:hasPrev && P.any, idle:idle, units:units, prv:prv,
     per: lbl(start.slice(8), end.slice(8), mon, isFull), perPrev: hasPrev && P.any ? lbl(start.slice(8), Math.min(+end.slice(8), dim(pm)), pm, isFull) : '', all: SDC_SITE === 'ALL',
     sub: rows.length + ' site · ' + C.unit + ' unit · 7 hari operasional',
-    note: 'Avl dan MPP dihitung dari LC × Master Asset / SOKEN. NA = tanpa LC ≥ ' + D.long_idle + ' hari berturut-turut. Minggu dan libur dihitung. Loading H-1 = check in paling lambat H-1, hanya LC dengan req stuffing H-1.' + (late.length ? ' Data s/d: ' + late.join(', ') + '.' : '') };
+    note: (hasMpp ? 'Avl dan MPP' : 'Avl') + ' dihitung dari LC × Master Asset' + (hasMpp ? ' / SOKEN' : '') + '. NA = tanpa LC ≥ ' + D.long_idle + ' hari berturut-turut. Minggu dan libur dihitung. Loading H-1 = check in paling lambat H-1, hanya LC dengan req stuffing H-1.' + (nocin.length ? ' Check In kosong, tidak dihitung: ' + nocin.join(', ') + '.' : '') + (late.length ? ' Data s/d: ' + late.join(', ') + '.' : '') };
   // Insight otomatis
   var f = sdcF, I = [], pct = function(x, z){ return (x / z - 1) * 100; };
   if (S.hasPrev) {
@@ -7674,7 +7718,7 @@ function sdcSlideData() {
   }
   if (C.hn) {
     var lo = rows.filter(function(r){ return r.c.hn >= 10 && r.c.h1 < C.h1; }).sort(function(x, z){ return x.c.h1 - z.c.h1; }).slice(0, 3);
-    I.push(['Loading H-1:', f(C.h1, 1) + '% (' + f(C.hk) + ' dari ' + f(C.hn) + ' LC)' + (S.all && lo.length ? ', terendah ' + lo.map(function(r){ return r.name + ' ' + f(r.c.h1) + '%'; }).join(', ') : '') + '.']);
+    I.push(['Loading H-1:', f(C.h1, 1) + '% (' + f(C.hk) + ' dari ' + f(C.hn) + ' LC' + (nocin.length && S.all ? ', tanpa ' + nocin.join(', ') : '') + ')' + (S.all && lo.length ? ', terendah ' + lo.map(function(r){ return r.name + ' ' + f(r.c.h1) + '%'; }).join(', ') : '') + '.']);
   }
   var bad = rows.filter(function(r){ return r.c.olf > 110 || (S.hasPrev && r.p.olf > 110); }).map(function(r){ return r.name; });
   if (bad.length) I.push(['Cek data OLF:', bad.join(', ') + ' ada yang di atas 110%.']);
@@ -7685,13 +7729,13 @@ function sdcSlideData() {
     ['RITASE ARMADA', f(C.ritase, 2), 'ritase', 2, '', 'EF4444', 'FFF5F5', ''],
     ['FLEET UTILIZATION', f(C.utl, 1) + '%', 'utl', 1, ' pts', 'F97316', 'FFF7ED', ''],
     ['AVAILABILITY', f(C.avl, 1) + '%', 'avl', 1, ' pts', '22C55E', 'F0FDF4', 'basis LC'],
-    ['MPP JALAN', f(C.mpp, 1) + (C.mpp == null ? '' : '%'), 'mpp', 1, ' pts', '8B5CF6', 'F5F3FF', sel.reduce(function(x, s){ return x + D.sites[s].roster; }, 0) + ' orang'],
+    !hasMpp ? ['TRIP EXTERNAL', f(C.ext, 1) + '%', 'ext', 1, ' pts', '8B5CF6', 'F5F3FF', f(C.te) + '/' + f(C.trip), 1] : ['MPP JALAN', f(C.mpp, 1) + (C.mpp == null ? '' : '%'), 'mpp', 1, ' pts', '8B5CF6', 'F5F3FF', sel.reduce(function(x, s){ return x + D.sites[s].roster; }, 0) + ' orang'],
     ['OLF STORE', f(C.olf, 1) + (C.olf == null ? '' : '%'), 'olf', 1, ' pts', '06B6D4', 'ECFEFF', ''],
     ['LOADING H-1', f(C.h1, 1) + (C.h1 == null ? '' : '%'), 'h1', 1, ' pts', '0EA5E9', 'F0F9FF', C.hn ? f(C.hk) + '/' + f(C.hn) + ' LC' : '']
-  ].map(function(k){ return { l:k[0], v:k[1], d:S.hasPrev ? sdcDelta(P[k[2]], C[k[2]], k[3], k[4]) : null, col:k[5], bg:k[6], x:k[7] }; });
+  ].map(function(k){ return { l:k[0], v:k[1], d:S.hasPrev ? sdcDelta(P[k[2]], C[k[2]], k[3], k[4]) : null, neu:k[8], col:k[5], bg:k[6], x:k[7] }; });
   // [key, judul, desimal, satuan, netral]
-  S.t1 = [['dc','DO CUSTOMER',0,'',1],['ds','DO STORE',0,'',1],['ti','TRIP INTERNAL',0,'',1],['te','TRIP EXTERNAL',0,'',1],['ext','% EXTERNAL',0,'%',1]];
-  S.t2 = [['ritase','RITASE',2,''],['utl','UTL ARMADA',0,'%'],['olf','OLF STORE',0,'%'],['doTrip','DO/TRIP',1,''],['dpTrip','DP/TRIP',1,''],['mpp','MPP JALAN',0,'%']];
+  S.t1 = [['dc','DO CUSTOMER',0,'',1],['ds','DO STORE',0,'',1]].concat(C.ht || P.ht ? [['hd','DO HUB',0,'',1]] : []).concat([['ti','TRIP INTERNAL',0,'',1],['te','TRIP EXTERNAL',0,'',1],['ext','% EXTERNAL',0,'%',1]]);
+  S.t2 = [['ritase','RITASE',2,''],['utl','UTL ARMADA',0,'%'],['olf','OLF STORE',0,'%'],['doTrip','DO/TRIP',1,''],['dpTrip','DP/TRIP',1,''],['mpp','MPP JALAN',0,'%']].filter(function(k){ return hasMpp || k[0] !== 'mpp'; });
   S.body = rows.concat(rows.length > 1 ? [{ name:S.title, c:C, p:P, tot:true }] : []);
   return S;
 }
@@ -7704,8 +7748,8 @@ function sdcDelta(p, c, d, u) {
 function sdcCell(S, r, k) { return { v:sdcF(r.c[k[0]], k[2]) + (r.c[k[0]] == null ? '' : k[3]), d:S.hasPrev && r.p.any ? sdcDelta(r.p[k[0]], r.c[k[0]], k[2]) : null }; }
 function sdcReady(go) {
   if (SDC_DATA) return go();
-  sdcMsg('Memuat data SDC Timur...');
-  sdcLoad().then(function(){ if (SDC_DATA) { sdcMsg(''); go(); } else sdcMsg('Data SDC Timur gagal dimuat: ' + SDC_ERR); });
+  sdcMsg('Memuat data ' + sdcName() + '...');
+  sdcLoad().then(function(){ if (SDC_DATA) { sdcMsg(''); go(); } else sdcMsg('Data ' + sdcName() + ' gagal dimuat: ' + SDC_ERR); });
 }
 
 function sdcSlidesHTML(S) {
@@ -7716,7 +7760,7 @@ function sdcSlidesHTML(S) {
   var bars = S.rows.slice().sort(function(x, z){ return z.c.ext - x.c.ext; }).map(function(r){ var c = r.c; return '<div class="bar"><span>' + r.name + '</span><div class="tr" style="width:' + (c.trip / mx * 100) + '%"><div style="width:' + (100 - c.ext) + '%;background:#166534;color:#fff">' + (c.ti || '') + '</div><div style="width:' + c.ext + '%;background:#fdba74;color:#431407">' + (c.te || '') + '</div></div><b>' + sdcF(c.ext) + '%</b></div>'; }).join('');
   return ['<div class="s cov"><div class="cap">TRANSPORT OPERATIONS PERFORMANCE</div><div class="big">' + S.title + '</div><div class="mid">' + S.per + '</div><div class="sm">' + S.sub + '</div></div>',
     '<div class="s">' + head((S.perPrev ? S.perPrev + ' <span style="font-weight:400">vs</span> ' : '') + S.per)
-      + '<div class="ks6">' + S.cards.map(function(k){ return '<div class="k" style="border-color:#' + k.col + '55;background:#' + k.bg + '"><div class="kl"><span style="background:#' + k.col + '"></span>' + k.l + '</div><div class="kv">' + k.v + '</div><div class="ks">' + (k.d ? '<span class="' + cls(k.d) + '">' + k.d.t + ' vs ' + S.prv + '</span>' : '') + (k.d && k.x ? ' · ' : '') + k.x + '</div></div>'; }).join('') + '</div>'
+      + '<div class="ks6">' + S.cards.map(function(k){ return '<div class="k" style="border-color:#' + k.col + '55;background:#' + k.bg + '"><div class="kl"><span style="background:#' + k.col + '"></span>' + k.l + '</div><div class="kv">' + k.v + '</div><div class="ks">' + (k.d ? '<span class="' + cls(k.d, k.neu) + '">' + k.d.t + ' vs ' + S.prv + '</span>' : '') + (k.d && k.x ? ' · ' : '') + k.x + '</div></div>'; }).join('') + '</div>'
       + '<div class="g"><div class="b"><h4>DEMAND &amp; TRIP</h4>' + tbl(S.t1) + '</div><div class="b"><h4>PRODUKTIVITAS</h4>' + tbl(S.t2) + '</div></div>'
       + '<div class="n"><div class="in"><h5>💡 Insight</h5><ul>' + S.insight.map(function(i){ return '<li><b>' + i[0] + '</b> ' + i[1] + '</li>'; }).join('') + '</ul></div><div class="ac"><h5>🎯 Action Plan</h5><div class="ed" contenteditable="true" spellcheck="false"></div></div></div><div class="ft">' + S.note + '</div></div>',
     '<div class="s">' + head(S.per) + '<div class="hl">' + S.head + '</div><div class="g" style="flex:1;min-height:0"><div class="b"><h4>TRIP INTERNAL VS EXTERNAL PER SITE</h4><div style="padding:8px 0">' + bars + '</div><div style="padding:2px 18px;font-size:12px;font-weight:600"><span style="color:#166534">■</span> Internal &nbsp; <span style="color:#fdba74">■</span> External &nbsp; <span class="nt">angka kanan = % external</span></div></div>'
@@ -7729,7 +7773,7 @@ var SDC_SLIDE_CSS = '*{box-sizing:border-box;margin:0}body{font-family:Inter,san
   + '.ks6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.k{border:1.5px solid;border-radius:10px;padding:10px 12px;text-align:center}.kl{font-size:11px;font-weight:700;display:flex;align-items:center;gap:7px}.kl span{width:12px;height:12px;border-radius:50%}.kv{font-size:25px;font-weight:800;margin:5px 0 3px}.ks{font-size:11px;font-weight:600;color:#475569;min-height:14px}'
   + '.up{color:#15803d}.dn{color:#dc2626}.nt{color:#475569}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.b{border-radius:10px;border:1px solid #dbe3ec;background:#fff;overflow:hidden}.b h4{background:#0f2143;color:#fff;font-size:12px;letter-spacing:.5px;padding:8px 14px}'
   + 'table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#33496b;color:#fff;font-size:10px;padding:5px 4px;font-weight:700}td{text-align:center;padding:7.4px 4px;border-bottom:1px solid #eef2f7}td:first-child,th:first-child{text-align:left;padding-left:14px;font-weight:600}table.c td{padding-top:5.4px;padding-bottom:5.4px}tr:nth-child(odd) td{background:#f3f7fc}tr.tot td{background:#dff5ee;font-weight:800;border-top:2px solid #2dd4bf}td i{font-style:normal;font-size:10px;font-weight:600;margin-left:4px}'
-  + '.n{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1;min-height:0}.n>div{border-radius:10px;padding:10px 18px;font-size:12.5px;line-height:1.5}.in{background:#fff;border:1px solid #dbe3ec;border-left:6px solid #f59e0b}.ac{background:#fefce8;border:1px dashed #facc15;display:flex;flex-direction:column}.ed{flex:1;outline:none;white-space:pre-wrap}.n h5{font-size:14px;margin-bottom:4px}.n ul{padding-left:4px}.n li{margin-left:14px}.ft{font-size:10.5px;color:#64748b}'
+  + '.n{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1;min-height:0}.n>div{border-radius:10px;padding:10px 18px;font-size:12.5px;line-height:1.5}.in{background:#fff;border:1px solid #dbe3ec;border-left:6px solid #f59e0b}.ac{background:#fefce8;border:1px dashed #facc15;display:flex;flex-direction:column}.ed{flex:1;outline:none;white-space:pre-wrap}.n h5{font-size:14px;margin-bottom:4px}.n ul{padding-left:4px}.n li{margin-left:14px}.ft{font-size:10.5px;color:#64748b;max-width:1110px}'
   + '.cov.on{align-items:center;justify-content:center;text-align:center;gap:10px}.cap{font-size:12px;letter-spacing:2px;font-weight:700;color:#64748b}.big{font-size:42px;font-weight:800}.mid{font-size:18px;color:#475569}.sm{font-size:13px;color:#64748b}'
   + '.hl{font-size:25px;font-weight:800;line-height:1.25}.bar{display:grid;grid-template-columns:78px 1fr 48px;align-items:center;gap:10px;font-size:13px;font-weight:600;padding:10px 18px}.tr{display:flex;height:36px;border-radius:5px;overflow:hidden;font-size:11.5px;font-weight:700}.tr div{display:flex;align-items:center;justify-content:center}'
   + '#nav{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;align-items:center;background:#64748bcc;color:#fff;border-radius:18px;padding:4px 10px;font-size:12px;font-weight:700}#nav button{border:0;border-radius:6px;padding:4px 10px;cursor:pointer}';
@@ -7758,7 +7802,7 @@ function sdcPPT() {
       var box = function(s, x, y, w, h, fill, line, dash){ s.addShape('rect', { x:x, y:y, w:w, h:h, fill:{ color:fill }, line:{ color:line || fill, width:1, dashType:dash || 'solid' } }); };
       var base = function(per){ var s = X.addSlide(); s.background = { color:'F8FAFC' }; box(s, 0.4, 0.22, 0.06, 0.5, '2DD4BF'); T(s, S.title, 0.6, 0.2, 2.9, 0.54, { fontSize:22, bold:true }); T(s, 'Periode', 3.6, 0.2, 5, 0.2, { fontSize:9, color:gr, bold:true }); T(s, per, 3.6, 0.4, 6, 0.32, { fontSize:13, bold:true }); return s; };
       var hd = function(t, o){ return { text:t, options:Object.assign({ bold:true, color:'FFFFFF', fill:{ color:'33496B' }, fontSize:8, align:'center' }, o || {}) }; };
-      var table = function(s, title, x, y, w, cw, rows, rh){ box(s, x, y, w, 0.3, navy); T(s, title, x + 0.12, y, w - 0.2, 0.3, { fontSize:10, bold:true, color:'FFFFFF' }); s.addTable(rows, { x:x, y:y + 0.3, w:w, colW:cw, rowH:rh, fontFace:F, fontSize:9.5, color:navy, valign:'middle', margin:[0, 0.04, 0, 0.08], border:{ type:'solid', pt:0.5, color:'E2E8F0' } }); };
+      var table = function(s, title, x, y, w, cw, rows, rh){ box(s, x, y, w, 0.3, navy); T(s, title, x + 0.12, y, w - 0.2, 0.3, { fontSize:10, bold:true, color:'FFFFFF' }); s.addTable(rows, { x:x, y:y + 0.3, w:w, colW:cw, rowH:rh, fontFace:F, fontSize:cw.length > 6 && cw[0] === 1.1 ? 8.5 : 9.5, color:navy, valign:'middle', margin:[0, 0.04, 0, 0.08], border:{ type:'solid', pt:0.5, color:'E2E8F0' } }); };
       var kt = function(cols){ return [[hd('SITE', { align:'left' })].concat(cols.map(function(c){ return hd(c[1]); }))].concat(S.body.map(function(r, i){
         var fill = { color: r.tot ? 'DFF5EE' : i % 2 ? 'FFFFFF' : 'F3F7FC' };
         return [{ text:r.name, options:{ bold:true, align:'left', fill:fill } }].concat(cols.map(function(k){ var c = sdcCell(S, r, k), run = [{ text:c.v, options:{ bold:true } }]; if (c.d) run.push({ text:' ' + c.d.t, options:{ fontSize:7.5, color:col(c.d, k[4]) } }); return { text:run, options:{ align:'center', fill:fill } }; })); })); };
@@ -7770,12 +7814,12 @@ function sdcPPT() {
       var s2 = base((S.perPrev ? S.perPrev + ' vs ' : '') + S.per);
       S.cards.forEach(function(k, i) {
         var w = 2.0, x = 0.4 + i * 2.107; box(s2, x, 0.85, w, 1.0, k.bg, k.col); T(s2, k.l, x + 0.1, 0.89, w - 0.2, 0.22, { fontSize:9, bold:true }); T(s2, k.v, x, 1.12, w, 0.42, { fontSize:21, bold:true, align:'center' });
-        var run = []; if (k.d) run.push({ text:k.d.t + ' vs ' + S.prv, options:{ color:col(k.d) } }); if (k.x) run.push({ text:(k.d ? ' · ' : '') + k.x, options:{ color:'475569' } });
+        var run = []; if (k.d) run.push({ text:k.d.t + ' vs ' + S.prv, options:{ color:col(k.d, k.neu) } }); if (k.x) run.push({ text:(k.d ? ' · ' : '') + k.x, options:{ color:'475569' } });
         if (run.length) T(s2, run, x, 1.56, w, 0.22, { fontSize:8, bold:true, align:'center' });
       });
       var rh = S.body.length > 5 ? 0.29 : 0.4;
-      table(s2, 'DEMAND & TRIP', 0.4, 2.0, 6.2, [1.1].concat(S.t1.map(function(){ return 1.02; })), kt(S.t1), rh);
-      table(s2, 'PRODUKTIVITAS', 6.75, 2.0, 6.185, [1.0, 0.8, 0.95, 0.85, 0.8, 0.8, 0.985], kt(S.t2), rh);
+      table(s2, 'DEMAND & TRIP', 0.4, 2.0, 6.2, [1.1].concat(S.t1.map(function(){ return 5.1 / S.t1.length; })), kt(S.t1), rh);
+      table(s2, 'PRODUKTIVITAS', 6.75, 2.0, 6.185, S.t2.length === 6 ? [1.0, 0.8, 0.95, 0.85, 0.8, 0.8, 0.985] : [1.185].concat(S.t2.map(function(){ return 5 / S.t2.length; })), kt(S.t2), rh);
       var y0 = 2.45 + rh * (S.body.length + 1), hh = 6.95 - y0;
       box(s2, 0.4, y0, 6.2, hh, 'FFFFFF', 'DBE3EC'); box(s2, 0.4, y0, 0.06, hh, 'F59E0B'); T(s2, 'Insight', 0.6, y0 + 0.05, 5.8, 0.24, { fontSize:12, bold:true });
       var runs = []; S.insight.forEach(function(i){ runs.push({ text:i[0] + ' ', options:{ bold:true, bullet:{ indent:9 } } }, { text:i[1], options:{ breakLine:true } }); });
@@ -7807,13 +7851,15 @@ function sdcPPT() {
   });
 }
 
-// Sambungan ke dashboard utama: render() dialihkan hanya saat menu SDC Timur aktif
+// Sambungan ke dashboard utama: render() dialihkan hanya saat menu SDC aktif
 (function() {
   var ndcSlide = renderSlide;
   renderSlide = function() {
     ndcSlide.apply(this, arguments);
-    document.getElementById('content').insertAdjacentHTML('beforeend', '<div class="panel" style="max-width:860px;margin:0 auto"><div class="ph"><h3>🖼️ Slide SDC Timur</h3><span class="tag">data terpisah dari NDC/RDC</span></div><div style="padding:16px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + sdcSlideBtns() + '<span style="font-size:12px;color:var(--t2)">Bulan terakhir di periode terpilih vs bulan sebelumnya, tanggal yang sama.</span></div></div>');
-    SDC_SITE = 'ALL'; if (!SDC_DATA) sdcLoad();
+    document.getElementById('content').insertAdjacentHTML('beforeend', '<div class="panel" style="max-width:860px;margin:0 auto"><div class="ph"><h3>🖼️ Slide SDC</h3><span class="tag">data terpisah dari NDC/RDC</span></div><div style="padding:16px 24px">'
+      + Object.keys(SDC_REGS).map(function(k){ return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b style="width:90px;font-size:13px">' + SDC_REGS[k].name + '</b>' + sdcSlideBtns(k) + '</div>'; }).join('')
+      + '<span style="font-size:12px;color:var(--t2)">Bulan terakhir di periode terpilih vs bulan sebelumnya, tanggal yang sama.</span></div></div>');
+    SDC_SITE = 'ALL';
   };
   var ndcRender = render, ndcSite = setSite, ndcBU = toggleBU, ndcLoad = loadData, ndcNav = setNav;
   var leave = function(){ if (currentNav === 'sdc') { currentNav = 'overview'; SDC_JUMP = ''; var o = document.getElementById('nav-overview'); if (o) o.classList.add('active'); } sdcSidebar(false); };
@@ -7821,7 +7867,7 @@ function sdcPPT() {
   setSite   = function(s) { leave(); return ndcSite(s); };
   toggleBU  = function(x) { leave(); return ndcBU(x); };
   setNav    = function(x) { leave(); updateSidebarActive(); return ndcNav(x); };
-  loadData  = function() { SDC_DATA = null; SDC_ERR = null; return ndcLoad(); };
+  loadData  = function() { SDC_STORE = {}; SDC_DATA = null; SDC_ERR = null; return ndcLoad(); };
 })();
 </script>
 </body>
