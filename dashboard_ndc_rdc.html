@@ -584,7 +584,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '29 Dec 2026 15:20 WIB';
+var DATA_VER = '29 Dec 2026 15:46 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -7725,7 +7725,8 @@ function renderSDC() {
     + '<li>Minggu dan libur nasional ikut dihitung karena site SDC tetap jalan. Angka NDC/RDC tidak menghitung Minggu, jadi Utl tidak bisa dibandingkan langsung.</li>'
     + (hasMpp ? '<li>MPP baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>' : '<li>MPP belum dihitung karena daftar soken per site belum ada.</li>')
     + (nocin.length ? '<li>Loading H-1 dan On Time Fleet Fulfillment tidak dihitung untuk bulan yang kolom Check In-nya kosong: ' + nocin.join(', ') + '.</li>' : '')
-    + (odd.length ? '<li><b>' + odd.length + ' LC store dengan CBM salah input tidak dihitung di OLF</b> (CBM lebih dari 3× kapasitas): ' + odd.slice(0, 12).map(function(x){ return x[2] + ' ' + SDC_LBL[D.sites[x[0]].key] + ' (' + n(x[3], 2) + ' vs ' + n(x[4]) + ')'; }).join(', ') + (odd.length > 12 ? ', dan lainnya' : '') + '.</li>' : '')
+    + (T.ox ? '<li>OLF: muatan dibatasi maksimal sebesar kapasitas armada per LC. ' + n(T.ox) + ' dari ' + n(T.on) + ' LC store CBM-nya di atas kapasitas, jadi dihitung 100%.</li>' : '')
+    + (odd.length ? '<li><b>' + odd.length + ' LC store CBM-nya kemungkinan salah input</b> (lebih dari 3× kapasitas), perlu dibenerin di sheet: ' + odd.slice(0, 12).map(function(x){ return x[2] + ' ' + SDC_LBL[D.sites[x[0]].key] + ' (' + n(x[3], 2) + ' vs ' + n(x[4]) + ')'; }).join(', ') + (odd.length > 12 ? ', dan lainnya' : '') + '.</li>' : '')
     + '<li>UJP di sheet baru sebagian LC terisi dan kebanyakan nilainya sama dengan BBM, jadi Cost/DO dan Cost/Trip belum ditampilkan.</li>'
     + (imp.length ? '<li>Unit yang jalan tapi belum ada di Master Asset bulan tersebut, dihitung mulai LC pertamanya: ' + imp.join('; ') + '.</li>' : '')
     + '</ul></div></div>';
