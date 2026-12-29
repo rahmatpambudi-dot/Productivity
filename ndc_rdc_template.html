@@ -6298,6 +6298,29 @@ function openPresentation() {
     _ucache[k]=r.rows.length?computeUtil(r.rows,r.allRows,site,r.rawRows):null; return _ucache[k];
   }
 
+  // Trend FY di KPI card: Jan s/d bulan aktif, tahun yang sama dgn bulan aktif.
+  // Bulan aktif = angka yang sama persis dgn card (ikut filter tanggal); bulan sebelumnya = full month.
+  // Rumus sama dgn card (computeSite/computeUtil), jadi gak ada angka versi kedua.
+  var _fycache = {};
+  function getFYTrend(site) {
+    if(_fycache[site]) return _fycache[site];
+    var out = [];
+    for(var m=1; m<=12; m++) {
+      var mo = curMo.slice(0,4)+'-'+String(m).padStart(2,'0');
+      if(mo > curMo || allMonthsSorted.indexOf(mo) < 0) { out.push(null); continue; }
+      var d, u;
+      if(mo === curMo) { d = getRes(site, mo); u = getUtil(site, mo); }
+      else {
+        var a = mo+'-01', z = mo+'-'+String(new Date(+mo.slice(0,4), m, 0).getDate()).padStart(2,'0');
+        d = computeSite(filterRows(ROWS, a, z, site), site) || {};
+        var ur = filterUtilRows(a, z, site);
+        u = ur.rows.length ? computeUtil(ur.rows, ur.allRows, site, ur.rawRows) : null;
+      }
+      out.push({ sla:d.slaHitPct, avl:u?u.armAvailPct:null, utl:u?u.armUtilPct:null, drv:u?u.drvUtil:null, olf:d.olf!=null?d.olf*100:null, rit:d.ritase });
+    }
+    return (_fycache[site] = out);
+  }
+
   function getCost(site, mo) {
     var k=site+'|'+mo; if(_ccache[k]!==undefined) return _ccache[k];
     var {start:d1,end:d2}=getMoMRange(mo);
@@ -6690,9 +6713,42 @@ function openPresentation() {
       chk:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" stroke-width="2"/><path d="M8 12l3 3 5-6"/></svg>',
       x:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
     };
-    function kpiCard(cls, ic, label, valStr, badgeStr, subStr) {
+    // Mini line chart FY. minSpan = rentang sumbu minimum, biar selisih kecil gak keliatan ekstrem.
+    function fyChart(key, color, target, dec, unit, minSpan) {
+      var tr = getFYTrend(site), vals = tr.map(function(o){ var v = o ? o[key] : null; return v==null||isNaN(v) ? null : v; });
+      var nn = vals.filter(function(v){ return v!=null; });
+      if(!nn.length) return '';
+      var all = target!=null ? nn.concat([target]) : nn;
+      var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+      if(hi-lo < minSpan) { var mid=(hi+lo)/2; lo = mid-minSpan/2; hi = mid+minSpan/2; }
+      var fmt = function(v){ return v.toFixed(dec)+unit; };
+      var y = function(v){ return 10 + (1-(v-lo)/(hi-lo))*76; };   // viewBox tinggi 100
+      var x = function(i){ return (i+0.5)*20; };
+      var last = -1; vals.forEach(function(v,i){ if(v!=null) last = i; });
+      // Bulan tanpa data = garis putus, bukan ditarik lurus
+      var segs = [], seg = [];
+      vals.concat([null]).forEach(function(v,i){ if(v!=null) seg.push([x(i), y(v)]); else if(seg.length){ segs.push(seg); seg = []; } });
+      var svg = segs.map(function(g){
+        var pts = g.map(function(q){ return q[0]+','+q[1].toFixed(1); }).join(' ');
+        return '<polygon points="'+g[0][0]+',100 '+pts+' '+g[g.length-1][0]+',100" fill="'+color+'" fill-opacity=".1"/>'
+          +'<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+      }).join('');
+      var tgtTxt = target!=null ? 'Target '+(dec===1?target:target.toFixed(dec))+unit : '';
+      var dots = '', hits = '', axis = '';
+      vals.forEach(function(v,i){
+        var miss = v!=null && target!=null && v < target, single = v!=null && (i===0||vals[i-1]==null) && (i===11||vals[i+1]==null);
+        if(v!=null && (miss || i===last || single)) dots += '<i class="prs-fy-dot'+(i===last?' last':'')+'" style="left:'+((i+0.5)/12*100).toFixed(2)+'%;top:'+y(v).toFixed(1)+'%;background:'+(miss?'#b91c1c':color)+'"></i>';
+        hits += '<span data-t="'+(v!=null?moNames[i]+': '+fmt(v):moNames[i]+': —')+'" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>';
+        axis += '<span'+(i===last?' class="on"':'')+'>'+moNames[i].charAt(0)+'</span>';
+      });
+      return '<div class="prs-fy"><div class="prs-fy-h"><b>Trend FY '+curMo.slice(0,4)+'</b><span class="prs-fy-t" data-d="'+tgtTxt+'">'+tgtTxt+'</span></div>'
+        +'<div class="prs-fy-p"><svg viewBox="0 0 240 100" preserveAspectRatio="none">'+svg+'</svg>'
+        +(target!=null?'<div class="prs-fy-tg" style="top:'+y(target).toFixed(1)+'%"></div>':'')+dots+'<div class="prs-fy-x hit">'+hits+'</div></div>'
+        +'<div class="prs-fy-x">'+axis+'</div></div>';
+    }
+    function kpiCard(cls, ic, label, valStr, badgeStr, subStr, chartStr) {
       return '<div class="prs-kpi '+cls+'"><div class="prs-kpi-head"><span class="prs-kpi-ic">'+PRS_IC[ic]+'</span><div class="prs-kpi-label">'+label+'</div></div>'
-        +'<div class="prs-kpi-body"><div class="prs-kpi-val">'+valStr+'</div>'+(badgeStr||'')+'<div class="prs-kpi-sub">'+(subStr||'')+'</div></div></div>';
+        +'<div class="prs-kpi-body"><div class="prs-kpi-val">'+valStr+'</div>'+(badgeStr||'')+'<div class="prs-kpi-sub">'+(subStr||'')+'</div></div>'+(chartStr||'')+'</div>';
     }
     // ── KPI Achievement cards (Slide 1): Corporate-level ──
     function kpiArrow(cur, prev, isLow) {
@@ -6748,25 +6804,31 @@ function openPresentation() {
       +kpiCard('prs-kpi-c1','clock','On Time Fleet Fulfillment by Batch',
          (dCorp&&dCorp.slaHitPct!=null?dCorp.slaHitPct.toFixed(2)+'%':'—'),
          kpiBadge(dCorp?dCorp.slaHitPct:null, 99.6, 2),
-         kpiArrow(dCorp?dCorp.slaHitPct:null, dCorpP?dCorpP.slaHitPct:null, false))
+         kpiArrow(dCorp?dCorp.slaHitPct:null, dCorpP?dCorpP.slaHitPct:null, false),
+         fyChart('sla','#0ea5e9',99.6,2,'%',0.5))
       +kpiCard('prs-kpi-c2','truck','Availability Armada',
          (uCorp&&uCorp.armAvailPct!=null?uCorp.armAvailPct.toFixed(1)+'%':'—'),
          kpiBadge(uCorp?uCorp.armAvailPct:null, 97),
-         kpiArrow(uCorp?uCorp.armAvailPct:null, uCorpP?uCorpP.armAvailPct:null, false))
+         kpiArrow(uCorp?uCorp.armAvailPct:null, uCorpP?uCorpP.armAvailPct:null, false),
+         fyChart('avl','#22c55e',97,1,'%',3))
       +kpiCard('prs-kpi-c3','bars','Fleet Utilization',
          (uCorp&&uCorp.armUtilPct!=null?uCorp.armUtilPct.toFixed(1)+'%':'—'), '',
-         kpiArrow(uCorp?uCorp.armUtilPct:null, uCorpP?uCorpP.armUtilPct:null, false)+idleNote())
+         kpiArrow(uCorp?uCorp.armUtilPct:null, uCorpP?uCorpP.armUtilPct:null, false)+idleNote(),
+         fyChart('utl','#f97316',null,1,'%',3))
       +kpiCard('prs-kpi-c4','user','Driver Utilization',
          (uCorp&&uCorp.drvUtil!=null?uCorp.drvUtil.toFixed(1)+'%':'—'), '',
-         kpiArrow(uCorp?uCorp.drvUtil:null, uCorpP?uCorpP.drvUtil:null, false))
+         kpiArrow(uCorp?uCorp.drvUtil:null, uCorpP?uCorpP.drvUtil:null, false),
+         fyChart('drv','#8b5cf6',null,1,'%',3))
       +kpiCard('prs-kpi-c5','box','OLF (Armada Store)',
          (olfCorp!=null?olfCorp.toFixed(1)+'%':'—'),
          kpiBadge(olfCorp, 85),
-         kpiArrow(olfCorp, olfCorpP, false))
+         kpiArrow(olfCorp, olfCorpP, false),
+         fyChart('olf','#06b6d4',85,1,'%',6))
       +kpiCard('prs-kpi-c6','target','Ritase Armada',
          (dCorp&&dCorp.ritase!=null?dCorp.ritase.toFixed(2):'—'),
          kpiBadgeNum(dCorp?dCorp.ritase:null, ritTgtSite, 2),
-         kpiArrowNum(dCorp?dCorp.ritase:null, dCorpP?dCorpP.ritase:null, 2))
+         kpiArrowNum(dCorp?dCorp.ritase:null, dCorpP?dCorpP.ritase:null, 2),
+         fyChart('rit','#ef4444',ritTgtSite,2,'',0.1))
       +'</div>';
 
     // ── Auto insight dari 6 KPI badge di atas ──
@@ -7236,6 +7298,33 @@ function openPresentation() {
     +'.dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.3);cursor:pointer;margin:0 1px}'
     +'.dot.active{background:#fff}'
     +'.prs-s1{height:100%;display:flex;flex-direction:column;gap:16px;color:#0f172a}.prs-s1 .prs-head{display:flex;align-items:center;gap:36px}.prs-s1 .prs-site-label{font-size:60px;line-height:1;font-weight:800;color:#0b2447;border-left:10px solid #4ade80;padding-left:22px;letter-spacing:-1px}.prs-s1 .prs-per-cap{font-size:18px;color:#64748b;font-weight:600}.prs-s1 .prs-mom-label{font-size:28px;color:#0b2447;font-weight:800}.prs-s1 .prs-mom-label span{font-weight:500;color:#64748b}.prs-s1 .prs-kpi6{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:0}.prs-s1 .prs-kpi{border:1.5px solid;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}.prs-s1 .prs-kpi-head{display:flex;align-items:center;gap:12px}.prs-s1 .prs-kpi-ic{flex:0 0 46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}.prs-s1 .prs-kpi-ic svg{width:24px;height:24px}.prs-s1 .prs-kpi-label{font-size:15px;line-height:1.2;color:#0b2447;font-weight:700;margin:0}.prs-s1 .prs-kpi-body{display:flex;flex-direction:column;align-items:center;gap:8px}.prs-s1 .prs-kpi-val{font-size:50px;line-height:1;font-weight:800;color:#0b2447;letter-spacing:-1px}.prs-s1 .prs-kpi-sub{font-size:16px;margin:0;font-weight:600}.prs-s1 .prs-kpi-badge{display:inline-flex;align-items:center;gap:6px;font-size:15px;padding:4px 12px;border-radius:8px;margin:0;font-weight:600}.prs-s1 .prs-kpi-badge svg{width:16px;height:16px}.prs-s1 .prs-kpi-badge.ok{background:#dcfce7;color:#166534}.prs-s1 .prs-kpi-badge.nok{background:#fee2e2;color:#991b1b}.prs-s1 .prs-delta.up{color:#166534}.prs-s1 .prs-delta.dn{color:#b91c1c;background:#fee2e2;padding:4px 12px;border-radius:8px;display:inline-block}.prs-s1 .prs-kpi-c1{background:#f0f9ff;border-color:#7dd3fc}.prs-s1 .prs-kpi-c1 .prs-kpi-ic{background:#0ea5e9}.prs-s1 .prs-kpi-c2{background:#f0fdf4;border-color:#86efac}.prs-s1 .prs-kpi-c2 .prs-kpi-ic{background:#22c55e}.prs-s1 .prs-kpi-c3{background:#fff7ed;border-color:#fdba74}.prs-s1 .prs-kpi-c3 .prs-kpi-ic{background:#f97316}.prs-s1 .prs-kpi-c4{background:#f5f3ff;border-color:#c4b5fd}.prs-s1 .prs-kpi-c4 .prs-kpi-ic{background:#8b5cf6}.prs-s1 .prs-kpi-c4 .prs-kpi-label{color:#6d28d9}.prs-s1 .prs-kpi-c5{background:#ecfeff;border-color:#67e8f9}.prs-s1 .prs-kpi-c5 .prs-kpi-ic{background:#06b6d4}.prs-s1 .prs-kpi-c6{background:#fff1f2;border-color:#fda4af}.prs-s1 .prs-kpi-c6 .prs-kpi-ic{background:#ef4444}.prs-s1 .prs-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prs-s1 .prs-section{border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}.prs-s1 .prs-sec-title{background:#0b2447;font-size:20px;padding:12px 20px;letter-spacing:.6px}.prs-s1 .prs-sec-title .ic{width:28px;height:28px;margin-right:14px;display:inline-flex}.prs-s1 .prs-sec-title .ic svg{width:28px;height:28px}.prs-s1 .prs-section .prs-tbl-wrap{padding:10px}.prs-s1 .prs-tbl{font-size:16px}.prs-s1 .prs-tbl th{background:#2d4a6b;font-size:13px;padding:10px 12px;text-align:center}.prs-s1 .prs-tbl th:first-child{text-align:left}.prs-s1 .prs-tbl td{padding:9px 12px;text-align:center;border-bottom:1px solid #eef2f7;color:#1e293b}.prs-s1 .prs-tbl td.bu-label{text-align:left!important;font-size:13px;font-weight:700;color:#0b2447}.prs-s1 .corp-row td{background:#f8fafc!important;border-top:none}.prs-s1 tr.cur td{background:#eaf2fc!important;font-weight:700;color:#0b2447}.prs-s1 .mo{font-size:.85em;color:#64748b;font-weight:500}.prs-s1 tr.cur .mo{color:#0b2447;font-weight:700}.prs-s1 .bdg{font-size:.85em;margin-left:4px}.prs-s1 .prs-tbl td.g{background:#dcfce7!important;color:#166534}.prs-s1 .prs-tbl td.y{background:#fef3c7!important;color:#92400e}.prs-s1 .prs-tbl td.r{background:#fee2e2!important;color:#991b1b}.prs-s1 .prs-insight{flex:1;min-height:0;margin:0;background:#fff;border:1px solid #e2e8f0;border-left:8px solid #f59e0b;border-radius:14px;padding:16px 22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(15,23,42,.06)}.prs-s1 .prs-insight-title{font-size:20px;color:#0b2447;letter-spacing:.6px;margin:0}.prs-s1 .prs-insight-title .ic{width:28px;height:28px;margin-right:10px;color:#f59e0b;display:inline-flex}.prs-s1 .prs-insight-title .ic svg{width:28px;height:28px}.prs-s1 .prs-ins-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:18px;min-height:0}.prs-s1 .prs-ins-main{background:transparent;padding:4px 4px 0 0}.prs-s1 .prs-ins-main ul{list-style:disc;padding-left:24px}.prs-s1 .prs-ins-main li.ic{list-style:none;margin-left:-24px}.prs-s1 .prs-ins-main li{font-size:17px;line-height:1.55;margin-bottom:6px}.prs-s1 .prs-ins-note .prs-insight-title{margin-bottom:8px}.prs-s1 .prs-ins-note .prs-insight-title .ic{color:#b45309}.prs-s1 .prs-ins-note .prs-ins-edit{height:calc(100% - 44px);font-size:17px}.prs-s1.prs-dense .prs-ins-main li{font-size:14px;margin-bottom:3px}.prs-s1 .prs-ins-col{background:#f8fafc;border-radius:10px;padding:12px 16px;overflow:hidden}.prs-s1 .prs-ins-h{font-size:13px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}.prs-s1 .prs-insight ul{padding-left:20px;outline:none}.prs-s1 .prs-insight li{font-size:15px;line-height:1.5;margin-bottom:4px;color:#334155}.prs-s1 .prs-ins-note{background:#fffbeb;border:1.5px dashed #fcd34d}.prs-s1 .prs-ins-edit{min-height:60px;font-size:15px;line-height:1.5;color:#334155;outline:none;white-space:pre-wrap}.prs-s1.prs-dense{gap:10px}.prs-s1.prs-dense .prs-site-label{font-size:44px}.prs-s1.prs-dense .prs-mom-label{font-size:22px}.prs-s1.prs-dense .prs-kpi{padding:12px 16px;gap:6px}.prs-s1.prs-dense .prs-kpi-ic{flex-basis:38px;height:38px}.prs-s1.prs-dense .prs-kpi-val{font-size:38px}.prs-s1.prs-dense .prs-kpi-sub,.prs-s1.prs-dense .prs-kpi-badge{font-size:13px}.prs-s1.prs-dense .prs-sec-title{font-size:16px;padding:8px 16px}.prs-s1.prs-dense .prs-tbl{font-size:13px}.prs-s1.prs-dense .prs-tbl th{font-size:11px;padding:6px 8px}.prs-s1.prs-dense .prs-tbl td{padding:4px 8px}.prs-s1.prs-dense .prs-tbl td.bu-label{font-size:12px}.prs-s1.prs-dense .prs-section .prs-tbl-wrap{padding:6px}.prs-s1.prs-dense .prs-insight{padding:10px 16px;gap:6px}.prs-s1.prs-dense .prs-insight li,.prs-s1.prs-dense .prs-ins-edit{font-size:13px;line-height:1.4}.prs-s1.prs-dense .prs-site-label{font-size:38px;border-left-width:8px}.prs-s1.prs-dense .prs-per-cap{font-size:14px}.prs-s1.prs-dense .prs-kpi{padding:10px 14px;gap:4px;border-radius:12px}.prs-s1.prs-dense .prs-kpi-body{gap:4px}.prs-s1.prs-dense .prs-kpi-val{font-size:34px}.prs-s1.prs-dense .prs-kpi-label{font-size:13px}.prs-s1.prs-dense .prs-sec-title{padding:6px 14px;font-size:15px}.prs-s1.prs-dense .prs-sec-title .ic,.prs-s1.prs-dense .prs-sec-title .ic svg{width:22px;height:22px}.prs-s1.prs-dense .prs-tbl{font-size:12px}.prs-s1.prs-dense .prs-tbl td{padding:2px 8px}.prs-s1.prs-dense .prs-tbl th{padding:4px 8px}.prs-s1.prs-dense .prs-section .prs-tbl-wrap{padding:4px 6px}.prs-s1.prs-dense .prs-ins-col{padding:8px 12px}.prs-s1.prs-dense .prs-insight li{margin-bottom:1px}'
+    +'.prs-s1 .prs-fy{margin-top:auto;padding-top:4px}'
+    +'.prs-s1 .prs-fy-h{display:flex;justify-content:space-between;align-items:center;font-size:14px;line-height:18px;color:#475569}'
+    +'.prs-s1 .prs-fy-t{font-weight:600}'
+    +'.prs-s1 .prs-fy-p{position:relative;margin-top:3px;height:70px;border-bottom:1px solid #cbd5e1}'
+    +'.prs-s1 .prs-fy-p svg{position:absolute;inset:0;width:100%;height:100%;display:block}'
+    +'.prs-s1 .prs-fy-tg{position:absolute;left:0;right:0;border-top:1.5px dashed #64748b}'
+    +'.prs-s1 .prs-fy-dot{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #fff}'
+    +'.prs-s1 .prs-fy-dot.last{width:11px;height:11px}'
+    +'.prs-s1 .prs-fy-x{display:grid;grid-template-columns:repeat(12,1fr);text-align:center;font-size:12px;line-height:16px;color:#64748b}'
+    +'.prs-s1 .prs-fy-x .on{font-weight:800;color:#0b2447}'
+    +'.prs-s1 .prs-fy-x.hit{position:absolute;inset:0}'
+    +'.prs-s1.prs-dense .prs-fy{padding-top:0}'
+    +'.prs-s1.prs-dense .prs-fy-h{font-size:12px;line-height:14px}'
+    +'.prs-s1.prs-dense .prs-fy-p{height:42px}'
+    +'.prs-s1.prs-dense .prs-fy-x{line-height:13px}'
+    +'.prs-s1:not(.prs-s2){height:calc(100% + 32px);margin:-16px 0}'
+    +'.prs-s1:not(.prs-s2):not(.prs-dense){gap:12px}'
+    +'.prs-s1:not(.prs-dense) .prs-kpi{padding:12px 18px;gap:6px}'
+    +'.prs-s1:not(.prs-dense) .prs-kpi-body{gap:5px}'
+    +'.prs-s1:not(.prs-dense) .prs-kpi-val{font-size:44px}'
+    +'.prs-s1:not(.prs-dense) .prs-kpi-sub{font-size:15px}'
+    +'.prs-s1:not(.prs-s2):not(.prs-dense) .prs-sec-title{padding:7px 20px}'
+    +'.prs-s1:not(.prs-s2):not(.prs-dense) .prs-tbl td{padding:6px 12px}'
+    +'.prs-s1:not(.prs-s2):not(.prs-dense) .prs-tbl th{padding:7px 12px}'
+    +'.prs-s1.prs-dense:not(.prs-s2) .prs-sec-title{padding:3px 14px}'
+    +'.prs-s1.prs-dense:not(.prs-s2) .prs-tbl td{padding:1px 8px}'
+    +'.prs-s1.prs-dense:not(.prs-s2) .prs-tbl th{padding:3px 8px}'
     +'.prs-s2 .prs-ck-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}'
     +'.prs-s2 .prs-ck{display:flex;gap:18px;align-items:flex-start;border:1.5px solid;border-left-width:6px;border-radius:14px;padding:18px 22px}'
     +'.prs-s2 .prs-ck-ic{flex:0 0 58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}'
@@ -7302,6 +7391,7 @@ function openPresentation() {
     +'function goTo(n){els[cur].classList.remove("active");if(dotsEl.children[cur])dotsEl.children[cur].classList.remove("active");cur=Math.max(0,Math.min(total-1,n));els[cur].classList.add("active");if(dotsEl.children[cur])dotsEl.children[cur].classList.add("active");document.getElementById("counter").textContent=(cur+1)+"/"+total;}'
     +'function fitIns(el){el.querySelectorAll(".prs-ins-main").forEach(function(col){var lis=col.querySelectorAll("li");lis.forEach(function(li){li.style.fontSize="";});var fs=parseFloat(getComputedStyle(lis[0]||col).fontSize)||14;while(col.scrollHeight>col.clientHeight+1&&fs>10){fs-=0.5;lis.forEach(function(li){li.style.fontSize=fs+"px";});}});}'
     +'var _goTo=goTo;goTo=function(n){_goTo(n);try{fitIns(els[cur]);}catch(e){}};'
+    +'function fyTip(e,on){var t=e.closest(".prs-fy").querySelector(".prs-fy-t");t.textContent=on?e.getAttribute("data-t"):t.getAttribute("data-d");}'
     +'function next(){goTo(cur+1);}function prev(){goTo(cur-1);}'
     +'document.addEventListener("keydown",function(e){if(e.key==="ArrowRight"||e.key==="ArrowDown")next();if(e.key==="ArrowLeft"||e.key==="ArrowUp")prev();if(e.key==="Escape")window.close();});'
     +'goTo(0);'
