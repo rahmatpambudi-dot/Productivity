@@ -15,7 +15,7 @@ Aturan (disepakati Des 2026):
 - MPP    = orang-hari yg muncul di LC / (roster SOKEN x hari Senin-Sabtu), basis LC, bukan aktual/kehadiran.
 - Loading H-1: Plan Delivery = H-0. Hanya LC dgn req stuffing (TANGGALMUAT) tepat H-1 yg dihitung; req H-0 dikeluarkan.
   Tercapai bila tanggal Check In <= H-1. Check In kosong = tidak tercapai. Dibandingkan per TANGGAL, bukan jam.
-- OLF    = sum CBM / sum kapasitas, trip store armada internal. LC dgn CBM > ODD_CBM x kapasitas dikeluarkan & dicatat.
+- OLF    = sum CBM / sum kapasitas, trip store armada internal. CBM per LC dibatasi maks = kapasitas armada; yg > ODD_CBM x kapasitas dicatat (salah input).
 - Barat: jenis kiriman dari huruf LC (C/L customer, D/T store, H hub) + tujuan hub Ketapang (J784). Luar Kota = 1 hari.
 - Barat: Loading H-1 & On Time tidak dihitung utk site-bulan yg kolom Check In-nya hampir kosong (< CIN_MIN terisi).
 - LC dobel di sheet di-dedupe per (site, LC). Data ditampilkan s/d H-1.
@@ -375,9 +375,9 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
             elif td == "store":
                 cbm, cap = num(r["cbm"]), num(r["cap"])
                 if cbm is not None and cap:
-                    # CBM > 3x kapasitas pasti salah input (umumnya koma desimal hilang) -> keluar dari OLF, dicatat
+                    # muatan tidak mungkin melebihi kapasitas -> CBM disamakan dgn kapasitas (maks 100% per LC)
                     if cbm > ODD_CBM * cap: odd.append([si, didx[r["date"]], r["lc"], round(cbm, 2), cap])
-                    else: a["ol"] += cbm; a["oc"] += cap
+                    a["ol"] += min(cbm, cap); a["oc"] += cap; a["on"] += 1; a["ox"] += cbm > cap
             u = num(r["ujp"]) or 0
             if u > 0: a["uj"] += u; a["un"] += 1
             for i, nm in ((r["drv"], r["drvn"]), (r["crw"], r["crwn"])):
@@ -394,9 +394,9 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 
 
 # ti/te trip internal/external; dc/ds/do DO customer/store/lain; sh/sm SLA hit/miss; ct/cd/cp trip/DO/DP customer internal;
-# ol/oc CBM/kapasitas store internal; uj/un total UJP / jumlah LC ber-UJP; mp orang jalan;
+# ol/oc CBM (maks = kapasitas)/kapasitas store internal; on/ox jumlah LC-nya / yg CBM-nya melebihi kapasitas; uj/un total UJP / jumlah LC ber-UJP; mp orang jalan;
 # hn/hk LC req stuffing H-1 / yg check in-nya paling lambat H-1; ht/hd trip / DO hub (sudah termasuk di ti+te / do)
-DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk", "ht", "hd"]
+DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk", "ht", "hd", "on", "ox"]
 
 
 def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
