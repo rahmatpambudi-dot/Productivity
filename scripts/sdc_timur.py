@@ -18,9 +18,12 @@ Aturan (disepakati Des 2026):
 - OLF    = sum CBM / sum kapasitas, trip store armada internal. CBM per LC dibatasi maks = kapasitas armada; yg > ODD_CBM x kapasitas dicatat (salah input).
 - Barat: jenis kiriman dari huruf LC (C/L customer, D/T store, H hub) + tujuan hub Ketapang (J784). Luar Kota = 1 hari.
 - Barat: Loading H-1 & On Time tidak dihitung utk site-bulan yg kolom Check In-nya hampir kosong (< CIN_MIN terisi).
+- Avl & Driver Utilization (mulai Okt 2026) dari Google Sheet "Reporting Transport Barat & Timur", baris JENIS DELIVERY = H-1 (realisasi):
+  Avl = AVB ARMADA / ASET ARMADA. Driver Utl = KEHADIRAN MP ACTUAL / PLAN KEHADIRAN (sama dgn NDC/RDC). Tidak di-cap 100%.
+  Rumus basis LC di atas hanya dipakai kalau periode / sheet reporting-nya tidak ada.
 - LC dobel di sheet di-dedupe per (site, LC). Data ditampilkan s/d H-1.
 """
-import datetime, re
+import datetime, json, os, re
 from collections import defaultdict
 
 SDC_SPREADSHEET_ID = "16I9vZ1JXH2tcP095xEcWjxdfMZnoiTFJk_7cxsAWRmM"
@@ -399,13 +402,87 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
 DAILY_KEYS = ["ti", "te", "dc", "ds", "do", "sh", "sm", "ct", "cd", "cp", "ol", "oc", "uj", "un", "mp", "hn", "hk", "ht", "hd", "on", "ox"]
 
 
+REPORT_SPREADSHEET_ID = "16n7OqFzu0TWZaGGt2VdGq5PN24ySTfJzANb1YfFCaYw"
+REPORT_ALIAS = {"MALUKU": "AMBON"}            # nama tab -> key site
+REPORT_COLS = ["ASET ARMADA", "AVB ARMADA", "UTL ARMADA", "JUMLAH MANPOWER", "PLAN KEHADIRAN", "KEHADIRAN MP ACTUAL"]
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+def report_key(title):
+    k = re.sub(r"[^A-Z]", "", txt(title).upper()); k = REPORT_ALIAS.get(k, k)
+    return k if any(k == s[0] for s in SITES + BARAT["sites"]) else None
+
+
+def read_report(values):
+    """Satu tab site -> {iso: [aset, avb, utl, manpower, plan, aktual]}. Kolom dicari dari nama header (posisi beda antar site).
+    Hanya baris H-1 (realisasi) yg aset & avb-nya terisi; tanggal dobel -> baris terakhir menang."""
+    if not values: return {}
+    head = [txt(h).upper() for h in values[0]]
+    miss = [c for c in REPORT_COLS if c not in head]
+    if miss: raise RuntimeError(f"kolom reporting tidak ketemu: {miss}")
+    ix, out = [head.index(c) for c in REPORT_COLS], {}
+    for r in values[1:]:
+        d = parse_date(r[0]) if len(r) > 1 and txt(r[1]).upper() == "H-1" else None
+        if not d: continue
+        v = [num(r[i]) if i < len(r) else None for i in ix]
+        if v[0] and v[1] is not None: out[d.isoformat()] = [None if x is None else int(x) if x == int(x) else x for x in v]
+    return out
+
+
+def fetch_report(service):
+    names = {}
+    for x in service.spreadsheets().get(spreadsheetId=REPORT_SPREADSHEET_ID, fields="sheets.properties.title").execute().get("sheets", []):
+        t = x["properties"]["title"]; k = report_key(t)
+        if k: names[k] = t
+    if not names: raise RuntimeError("tab site tidak ketemu")
+    keys = list(names)
+    res = service.spreadsheets().values().batchGet(
+        spreadsheetId=REPORT_SPREADSHEET_ID, ranges=["'" + names[k].replace("'", "''") + "'!A:AN" for k in keys],
+        valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
+    return {k: read_report(v.get("values", [])) for k, v in zip(keys, res)}
+
+
+def attach_report(payload, service, reg, now_wib):
+    """Isi payload['rep'] = {asof, live, rows: [[site, hari, aset, avb, utl, manpower, plan, aktual]]}, dipotong s/d H-1.
+    Sheet tidak kebaca -> pakai yg paling baru antara hasil build terakhir dan data_SDC_REPORT.json (salinan manual)."""
+    date0 = datetime.date.fromisoformat(payload["date0"]); keys = [s["key"] for s in payload["sites"]]
+    end = now_wib.date() - datetime.timedelta(days=1)
+    def rows_of(data):
+        out = []
+        for i, k in enumerate(keys):
+            for iso, v in sorted((data.get(k) or {}).items()):
+                d = datetime.date.fromisoformat(iso)
+                if date0 <= d <= end: out.append([i, (d - date0).days] + v)
+        return out
+    try:
+        rows = rows_of(fetch_report(service))
+        if not rows: raise RuntimeError("tidak ada baris H-1 yg terisi")
+        payload["rep"] = {"asof": now_wib.strftime("%Y-%m-%d %H:%M"), "live": True, "rows": rows}
+        print(f"  ✓ Reporting SDC {reg}: {len(rows)} site-hari"); return payload
+    except Exception as e:
+        print(f"  ✗ Reporting SDC {reg}: {type(e).__name__}: {e}")
+    cand = []
+    try:
+        old = json.load(open(os.path.join(ROOT, f"data_SDC_{reg}.json"), encoding="utf-8"))
+        if old.get("rep") and old["date0"] == payload["date0"] and [s["key"] for s in old["sites"]] == keys: cand.append(old["rep"])
+    except Exception: pass
+    try:
+        seed = json.load(open(os.path.join(ROOT, "data_SDC_REPORT.json"), encoding="utf-8"))
+        cand.append({"asof": seed["asof"], "rows": rows_of(seed["sites"])})
+    except Exception: pass
+    if cand:
+        payload["rep"] = {**max(cand, key=lambda c: c["asof"]), "live": False}
+        print(f"    pakai salinan per {payload['rep']['asof']}: {len(payload['rep']['rows'])} site-hari")
+    return payload
+
+
 def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
     names = [t for _, t, _, _ in SITES] + [BACKUP_TAB]
     res = service.spreadsheets().values().batchGet(
         spreadsheetId=SDC_SPREADSHEET_ID, ranges=[f"'{n}'!A:BP" for n in names] + [f"'{SOKEN_TAB}'!A:H"],
         valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
     tabs = {n: v.get("values", []) for n, v in zip(names, res)}
-    return build_payload(tabs, res[-1].get("values", []), master_months, master_windows, now_wib.date(), timestamp)
+    return attach_report(build_payload(tabs, res[-1].get("values", []), master_months, master_windows, now_wib.date(), timestamp), service, "TIMUR", now_wib)
 
 
 def fetch_barat(service, master_months, master_windows, now_wib, timestamp):
@@ -429,4 +506,4 @@ def fetch_barat(service, master_months, master_windows, now_wib, timestamp):
         else: print("  Soken Barat: tidak ada tab SOKEN yang terbaca, MPP dikosongkan")
     except Exception as e:
         print(f"  Soken Barat gagal dibaca, MPP dikosongkan ({type(e).__name__})")
-    return build_payload(tabs, soken, master_months, master_windows, now_wib.date(), timestamp, BARAT)
+    return attach_report(build_payload(tabs, soken, master_months, master_windows, now_wib.date(), timestamp, BARAT), service, "BARAT", now_wib)
