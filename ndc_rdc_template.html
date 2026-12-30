@@ -6239,6 +6239,13 @@ function generatePPT() {
   });
 }
 
+// Tombol layar penuh utk window slide (dipakai Present NDC/RDC & SDC). Tombol F = toggle.
+// Esc saat layar penuh hanya keluar dari layar penuh (fsBusy), tidak menutup slide.
+const PRS_FS_JS = 'var fsT=0;function fsBusy(){return !!document.fullscreenElement||Date.now()-fsT<400}'
+  + 'function fsToggle(){var b=document.getElementById("fsbtn");if(b)b.blur();if(document.fullscreenElement)document.exitFullscreen();else{var q=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(q&&q.catch)q.catch(function(){})}}'
+  + 'document.addEventListener("fullscreenchange",function(){fsT=Date.now();document.getElementById("fsbtn").textContent=document.fullscreenElement?"⛶ Keluar Full Screen":"⛶ Full Screen"});'
+  + 'document.addEventListener("keydown",function(e){if((e.key==="f"||e.key==="F")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.isContentEditable)fsToggle()});';
+
 function openPresentation() {
   var {start:s, end:e} = getRange();
   var moNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -7368,7 +7375,7 @@ function openPresentation() {
     +'.prs-s2.prs-dense .prs-tbl{font-size:15px}'
     +'.prs-s2.prs-dense .prs-tbl td{padding:4px 8px}'
     +'.prs-s2.prs-dense .prs-tbl th{font-size:12px;padding:7px 8px}'
-    +'.prs-esc{position:fixed;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;z-index:100}'
+    +'.prs-top{position:fixed;top:14px;right:14px;display:flex;gap:6px;z-index:100}:fullscreen .prs-top{opacity:0;transition:opacity .15s}:fullscreen .prs-top:hover{opacity:1}.prs-esc{background:rgba(0,0,0,.5);color:#fff;border:none;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;z-index:100}'
     +'</style></head><body>'
     +slidesHTML
     +'<div class="prs-nav">'
@@ -7377,7 +7384,7 @@ function openPresentation() {
     +'<span class="prs-counter" id="counter">1/'+slides.length+'</span>'
     +'<button class="prs-btn" onclick="next()">▶</button>'
     +'</div>'
-    +'<button class="prs-esc" onclick="window.close()">✕ Tutup</button>'
+    +'<div class="prs-top"><button class="prs-esc" id="fsbtn" onclick="fsToggle()" title="Layar penuh (F)">⛶ Full Screen</button><button class="prs-esc" onclick="window.close()">✕ Tutup</button></div>'
     +'<script>'
     +'var cur=0,total='+slides.length+';'
     +'var els=document.querySelectorAll(".prs-slide");'
@@ -7394,7 +7401,8 @@ function openPresentation() {
     +'var _goTo=goTo;goTo=function(n){_goTo(n);try{fitIns(els[cur]);}catch(e){}};'
     +'function fyTip(e,on){var t=e.closest(".prs-fy").querySelector(".prs-fy-t");t.textContent=on?e.getAttribute("data-t"):t.getAttribute("data-d");}'
     +'function next(){goTo(cur+1);}function prev(){goTo(cur-1);}'
-    +'document.addEventListener("keydown",function(e){if(e.key==="ArrowRight"||e.key==="ArrowDown")next();if(e.key==="ArrowLeft"||e.key==="ArrowUp")prev();if(e.key==="Escape")window.close();});'
+    +'document.addEventListener("keydown",function(e){if(e.key==="ArrowRight"||e.key==="ArrowDown")next();if(e.key==="ArrowLeft"||e.key==="ArrowUp")prev();if(e.key==="Escape"&&!fsBusy())window.close();});'
+    +PRS_FS_JS
     +'goTo(0);'
     +'<\/script>'
     +'</body></html>';
@@ -7876,8 +7884,8 @@ function sdcPresent() {
     var w = window.open('', '_blank'); if (!w) { sdcMsg('Popup diblokir browser. Izinkan popup untuk halaman ini, lalu coba lagi.'); return; }
     var js = 'var i=0,s=document.querySelectorAll(".s");function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(e,k){e.classList.toggle("on",k===i)});document.getElementById("pg").textContent=(i+1)+"/"+s.length}'
       + 'function fit(){var k=Math.min(innerWidth/1366,innerHeight/768);document.getElementById("st").style.transform="scale("+k+") translate(-50%,-50%)"}'
-      + 'onresize=fit;onkeydown=function(e){if(e.target.isContentEditable)return;if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")go(i+1);if(e.key==="ArrowLeft"||e.key==="PageUp")go(i-1);if(e.key==="Escape")window.close()};fit();go(0)';
-    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + S.title + ' · ' + S.per + '</title><style>' + SDC_SLIDE_CSS + '</style></head><body><div id="st">' + sdcSlidesHTML(S).join('') + '</div><div id="nav"><button onclick="go(i-1)">◀</button><span id="pg"></span><button onclick="go(i+1)">▶</button><button onclick="window.close()">✕ Tutup</button></div><script>' + js + '<\/script><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"></body></html>');
+      + 'onresize=fit;onkeydown=function(e){if(e.target.isContentEditable)return;if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")go(i+1);if(e.key==="ArrowLeft"||e.key==="PageUp")go(i-1);if(e.key==="Escape"&&!fsBusy())window.close()};fit();go(0);' + PRS_FS_JS;
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + S.title + ' · ' + S.per + '</title><style>' + SDC_SLIDE_CSS + '</style></head><body><div id="st">' + sdcSlidesHTML(S).join('') + '</div><div id="nav"><button onclick="go(i-1)">◀</button><span id="pg"></span><button onclick="go(i+1)">▶</button><button id="fsbtn" onclick="fsToggle()" title="Layar penuh (F)">⛶ Full Screen</button><button onclick="window.close()">✕ Tutup</button></div><script>' + js + '<\/script><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"></body></html>');
     w.document.close();
   });
 }
