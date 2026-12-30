@@ -584,7 +584,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '30 Dec 2026 10:46 WIB';
+var DATA_VER = '30 Dec 2026 10:56 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -7660,7 +7660,7 @@ function renderSDC() {
     + card('DP/Trip', n(T.dpTrip, 1), 'Customer, internal', 'kpi-blue')
     + card('Total Trip', n(T.trip), n(T.ti) + ' internal · ' + n(T.te) + ' external')
     + card('Total DO', n(T.DO), n(T.dc) + ' customer · ' + n(T.ds) + ' store')
-    + card('MPP Jalan', p(T.mpp), hasMpp ? 'Basis LC · orang jalan ÷ roster' : 'Daftar soken belum ada')
+    + card('Driver Utilization', p(T.mpp), hasMpp ? 'Basis LC · driver & ast. driver jalan ÷ roster' : 'Daftar soken belum ada')
     + (hub.length ? card('Trip Hub', n(T.ht), n(T.hd) + ' DO via hub') : '')
     + card('UJP Tercatat', T.uj ? 'Rp' + n(T.uj / 1e6, 1) + ' jt' : '—', 'Baru ' + p(T.ujpPct) + ' LC internal terisi')
     + '</div>';
@@ -7673,11 +7673,11 @@ function renderSDC() {
         .map(function(v){ return '<td class="num">' + v + '</td>'; }).join('') + '</tr>';
   };
   h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Performa per Site</h3><span class="tag">total-to-total · 7 hari operasional</span></div><div class="tw"><table class="dt" id="sdcSiteTbl"><thead><tr><th>Site</th>'
-    + ['Unit','Trip Int','Trip Ext','% Ext','Ritase','Utl','Avl*','OLF Store','OTF','Loading H-1','DO/Trip','DP/Trip','MPP*','UJP (jt)','% LC UJP','Data s/d'].map(function(x){ return '<th>' + x + '</th>'; }).join('')
+    + ['Unit','Trip Int','Trip Ext','% Ext','Ritase','Utl','Avl*','OLF Store','OTF','Loading H-1','DO/Trip','DP/Trip','Utl Driver*','UJP (jt)','% LC UJP','Data s/d'].map(function(x){ return '<th>' + x + '</th>'; }).join('')
     + '</tr></thead><tbody>'
     + rowsS.map(function(r){ var m = D.sites[r.s], late = m.last && m.last < last; return line(SDC_LBL[m.key], r.z, m.last ? '<span' + (late ? ' class="bm"' : '') + '>' + fmtD(m.last, { day:'2-digit', month:'short' }) + '</span>' : '—'); }).join('')
     + (rowsS.length > 1 ? line('Total', T, '', 'sum') : '') + '</tbody></table></div>'
-    + '<div style="font-size:11px;color:var(--t2);padding:10px 16px">* Avl dan MPP dihitung dari LC × Master Asset / SOKEN. Servis pendek (di bawah ' + D.long_idle + ' hari) kebaca nganggur, jadi Avl cenderung ketinggian dan Utl kerendahan. MPP = orang jalan ÷ roster SOKEN, bukan aktual ÷ kehadiran seperti NDC/RDC. Loading H-1 = LC dengan req stuffing (Tanggal Muat) H-1 yang check in paling lambat H-1; req stuffing H-0 tidak dihitung.</div></div>';
+    + '<div style="font-size:11px;color:var(--t2);padding:10px 16px">* Avl dan Utl Driver dihitung dari LC × Master Asset / SOKEN. Servis pendek (di bawah ' + D.long_idle + ' hari) kebaca nganggur, jadi Avl cenderung ketinggian dan Utl kerendahan. Utl Driver = driver & ast. driver jalan ÷ roster SOKEN, bukan aktual ÷ kehadiran seperti NDC/RDC. Loading H-1 = LC dengan req stuffing (Tanggal Muat) H-1 yang check in paling lambat H-1; req stuffing H-0 tidak dihitung.</div></div>';
 
   // Kiriman hub per tujuan
   if (hub.length) h += '<div class="panel" style="margin-bottom:14px"><div class="ph"><h3>Kiriman ke Hub</h3><span class="tag">per tujuan · Luar Kota = 1 hari</span></div><div class="tw"><table class="dt"><thead><tr><th>Tujuan</th><th>Dari</th><th>Trip</th><th>DO</th><th>DO/Trip</th></tr></thead><tbody>'
@@ -7732,7 +7732,7 @@ function renderSDC() {
   h += '<div class="panel"><div class="ph"><h3>Catatan Data</h3><span class="tag">update ' + D.timestamp + '</span></div><div class="pb" style="font-size:12px;color:var(--t2);line-height:1.7"><ul style="padding-left:18px">'
     + '<li>Data sampai H-1. Mulai hitung armada: ' + sel.filter(function(s){ return D.sites[s].start; }).map(function(s){ return SDC_LBL[D.sites[s].key] + ' ' + fmtD(D.sites[s].start, { day:'numeric', month:'short' }); }).join(', ') + '.</li>'
     + '<li>Minggu dan libur nasional ikut dihitung karena site SDC tetap jalan. Angka NDC/RDC tidak menghitung Minggu, jadi Utl tidak bisa dibandingkan langsung.</li>'
-    + (hasMpp ? '<li>MPP baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>' : '<li>MPP belum dihitung karena daftar soken per site belum ada.</li>')
+    + (hasMpp ? '<li>Driver Utilization baru dihitung mulai ' + fmtD(D.mpp_start) + ' karena roster SOKEN adalah posisi terbaru.</li>' : '<li>Driver Utilization belum dihitung karena daftar soken per site belum ada.</li>')
     + (nocin.length ? '<li>Loading H-1 dan On Time Fleet Fulfillment tidak dihitung untuk bulan yang kolom Check In-nya kosong: ' + nocin.join(', ') + '.</li>' : '')
     + (T.ox ? '<li>OLF: muatan dibatasi maksimal sebesar kapasitas armada per LC. ' + n(T.ox) + ' dari ' + n(T.on) + ' LC store CBM-nya di atas kapasitas, jadi dihitung 100%.</li>' : '')
     + (odd.length ? '<li><b>' + odd.length + ' LC store CBM-nya kemungkinan salah input</b> (lebih dari 3× kapasitas), perlu dibenerin di sheet: ' + odd.slice(0, 12).map(function(x){ return x[2] + ' ' + SDC_LBL[D.sites[x[0]].key] + ' (' + n(x[3], 2) + ' vs ' + n(x[4]) + ')'; }).join(', ') + (odd.length > 12 ? ', dan lainnya' : '') + '.</li>' : '')
@@ -7803,7 +7803,7 @@ function sdcSlideData() {
   var S = { title: SDC_SITE === 'ALL' ? sdcName() : 'SDC ' + SDC_LBL[SDC_SITE], rows:rows, C:C, P:P, hasPrev:hasPrev && P.any, idle:idle, units:units, prv:prv,
     per: lbl(start.slice(8), end.slice(8), mon, isFull), perPrev: hasPrev && P.any ? lbl(start.slice(8), Math.min(+end.slice(8), dim(pm)), pm, isFull) : '', all: SDC_SITE === 'ALL',
     sub: rows.length + ' site · ' + C.unit + ' unit · 7 hari operasional',
-    note: (hasMpp ? 'Avl dan MPP' : 'Avl') + ' dihitung dari LC × Master Asset' + (hasMpp ? ' / SOKEN' : '') + '. NA = tanpa LC ≥ ' + D.long_idle + ' hari berturut-turut. Minggu dan libur dihitung. Loading H-1 = check in paling lambat H-1, hanya LC dengan req stuffing H-1.' + (nocin.length ? ' Check In kosong, tidak dihitung: ' + nocin.join(', ') + '.' : '') + (late.length ? ' Data s/d: ' + late.join(', ') + '.' : '') };
+    note: (hasMpp ? 'Avl dan Utl Driver' : 'Avl') + ' dihitung dari LC × Master Asset' + (hasMpp ? ' / SOKEN. Utl Driver = driver & ast. driver jalan ÷ roster' : '') + '. NA = tanpa LC ≥ ' + D.long_idle + ' hari berturut-turut. Minggu dan libur dihitung. Loading H-1 = check in paling lambat H-1, hanya LC dengan req stuffing H-1.' + (nocin.length ? ' Check In kosong, tidak dihitung: ' + nocin.join(', ') + '.' : '') + (late.length ? ' Data s/d: ' + late.join(', ') + '.' : '') };
   // Insight otomatis
   var f = sdcF, I = [], pct = function(x, z){ return (x / z - 1) * 100; };
   if (S.hasPrev) {
@@ -7828,14 +7828,14 @@ function sdcSlideData() {
   S.cards = [
     ['RITASE ARMADA', f(C.ritase, 2), 'ritase', 2, '', 'EF4444', 'FFF5F5', ''],
     ['FLEET UTILIZATION', f(C.utl, 1) + '%', 'utl', 1, ' pts', 'F97316', 'FFF7ED', ''],
-    ['AVAILABILITY', f(C.avl, 1) + '%', 'avl', 1, ' pts', '22C55E', 'F0FDF4', 'basis LC'],
-    !hasMpp ? ['TRIP EXTERNAL', f(C.ext, 1) + '%', 'ext', 1, ' pts', '8B5CF6', 'F5F3FF', f(C.te) + '/' + f(C.trip), 1] : ['MPP JALAN', f(C.mpp, 1) + (C.mpp == null ? '' : '%'), 'mpp', 1, ' pts', '8B5CF6', 'F5F3FF', sel.reduce(function(x, s){ return x + D.sites[s].roster; }, 0) + ' orang'],
+    ['AVAILABILITY ARMADA', f(C.avl, 1) + '%', 'avl', 1, ' pts', '22C55E', 'F0FDF4', 'basis LC'],
+    !hasMpp ? ['TRIP EXTERNAL', f(C.ext, 1) + '%', 'ext', 1, ' pts', '8B5CF6', 'F5F3FF', f(C.te) + '/' + f(C.trip), 1] : ['DRIVER UTILIZATION', f(C.mpp, 1) + (C.mpp == null ? '' : '%'), 'mpp', 1, ' pts', '8B5CF6', 'F5F3FF', sel.reduce(function(x, s){ return x + D.sites[s].roster; }, 0) + ' orang'],
     ['OLF STORE', f(C.olf, 1) + (C.olf == null ? '' : '%'), 'olf', 1, ' pts', '06B6D4', 'ECFEFF', ''],
     ['LOADING H-1', f(C.h1, 1) + (C.h1 == null ? '' : '%'), 'h1', 1, ' pts', '0EA5E9', 'F0F9FF', C.hn ? f(C.hk) + '/' + f(C.hn) + ' LC' : '']
   ].map(function(k){ return { l:k[0], v:k[1], d:S.hasPrev ? sdcDelta(P[k[2]], C[k[2]], k[3], k[4]) : null, neu:k[8], col:k[5], bg:k[6], x:k[7] }; });
   // [key, judul, desimal, satuan, netral]
   S.t1 = [['dc','DO CUSTOMER',0,'',1],['ds','DO STORE',0,'',1]].concat(C.ht || P.ht ? [['hd','DO HUB',0,'',1]] : []).concat([['ti','TRIP INTERNAL',0,'',1],['te','TRIP EXTERNAL',0,'',1],['ext','% EXTERNAL',0,'%',1]]);
-  S.t2 = [['ritase','RITASE',2,''],['utl','UTL ARMADA',0,'%'],['olf','OLF STORE',0,'%'],['doTrip','DO/TRIP',1,''],['dpTrip','DP/TRIP',1,''],['mpp','MPP JALAN',0,'%']].filter(function(k){ return hasMpp || k[0] !== 'mpp'; });
+  S.t2 = [['ritase','RITASE',2,''],['utl','UTL ARMADA',0,'%'],['olf','OLF STORE',0,'%'],['doTrip','DO/TRIP',1,''],['dpTrip','DP/TRIP',1,''],['mpp','UTL DRIVER',0,'%']].filter(function(k){ return hasMpp || k[0] !== 'mpp'; });
   S.body = rows.concat(rows.length > 1 ? [{ name:S.title, c:C, p:P, tot:true }] : []);
   return S;
 }
