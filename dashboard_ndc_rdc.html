@@ -584,7 +584,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '30 Dec 2026 10:56 WIB';
+var DATA_VER = '30 Dec 2026 11:10 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -7832,7 +7832,20 @@ function sdcSlideData() {
     !hasMpp ? ['TRIP EXTERNAL', f(C.ext, 1) + '%', 'ext', 1, ' pts', '8B5CF6', 'F5F3FF', f(C.te) + '/' + f(C.trip), 1] : ['DRIVER UTILIZATION', f(C.mpp, 1) + (C.mpp == null ? '' : '%'), 'mpp', 1, ' pts', '8B5CF6', 'F5F3FF', sel.reduce(function(x, s){ return x + D.sites[s].roster; }, 0) + ' orang'],
     ['OLF STORE', f(C.olf, 1) + (C.olf == null ? '' : '%'), 'olf', 1, ' pts', '06B6D4', 'ECFEFF', ''],
     ['LOADING H-1', f(C.h1, 1) + (C.h1 == null ? '' : '%'), 'h1', 1, ' pts', '0EA5E9', 'F0F9FF', C.hn ? f(C.hk) + '/' + f(C.hn) + ' LC' : '']
-  ].map(function(k){ return { l:k[0], v:k[1], d:S.hasPrev ? sdcDelta(P[k[2]], C[k[2]], k[3], k[4]) : null, neu:k[8], col:k[5], bg:k[6], x:k[7] }; });
+  ].map(function(k){ return { l:k[0], v:k[1], d:S.hasPrev ? sdcDelta(P[k[2]], C[k[2]], k[3], k[4]) : null, neu:k[8], col:k[5], bg:k[6], x:k[7], key:k[2], dec:k[3] }; });
+  // Trend per kartu: bulan yang ada datanya di tahun aktif. Bulan aktif = angka kartu, bulan sebelumnya = sebulan penuh.
+  var mos = D.dates.map(function(x){ return x.slice(0,7); }).filter(function(x, i, A){ return A.indexOf(x) === i && x.slice(0,4) === mon.slice(0,4) && x <= mon; });
+  var tr = mos.map(function(x){ var ix = D.dates.map(function(d, i){ return d.slice(0,7) === x ? i : -1; }).filter(function(i){ return i >= 0; }); return { m:x, z: x === mon ? C : sdcAgg(sel, ix[0], ix[ix.length - 1]) }; });
+  while (tr.length > 1 && !tr[0].z.any) tr.shift();
+  // Skala tetap (sama Timur & Barat), melebar hanya kalau ada nilai di luar batas
+  var SC = { ritase:[1, 1.6, 0.2], utl:[75, 100, 5], avl:[85, 100, 5], mpp:[50, 100, 10], olf:[60, 100, 10], h1:[30, 100, 10], ext:[0, 50, 10] };
+  S.cards.forEach(function(k) {
+    var vals = tr.map(function(o){ return o.z.any && o.z[k.key] != null && !isNaN(o.z[k.key]) ? o.z[k.key] : null; }), nn = vals.filter(function(v){ return v != null; }), sc = SC[k.key];
+    if (!nn.length) return;
+    var lo = Math.min(sc[0], Math.floor(Math.min.apply(null, nn) / sc[2]) * sc[2]), hi = Math.max(sc[1], Math.ceil(Math.max.apply(null, nn) / sc[2] - 1e-9) * sc[2]);
+    k.tr = { v:vals, m:tr.map(function(o){ return ml[+o.m.slice(5) - 1]; }), lo:lo, hi:hi, dec:k.dec, u:k.key === 'ritase' ? '' : '%', y:mon.slice(0,4) };
+  });
+  if (tr.length > 1) S.note += ' Trend: bulan sebelumnya = sebulan penuh.';
   // [key, judul, desimal, satuan, netral]
   S.t1 = [['dc','DO CUSTOMER',0,'',1],['ds','DO STORE',0,'',1]].concat(C.ht || P.ht ? [['hd','DO HUB',0,'',1]] : []).concat([['ti','TRIP INTERNAL',0,'',1],['te','TRIP EXTERNAL',0,'',1],['ext','% EXTERNAL',0,'%',1]]);
   S.t2 = [['ritase','RITASE',2,''],['utl','UTL ARMADA',0,'%'],['olf','OLF STORE',0,'%'],['doTrip','DO/TRIP',1,''],['dpTrip','DP/TRIP',1,''],['mpp','UTL DRIVER',0,'%']].filter(function(k){ return hasMpp || k[0] !== 'mpp'; });
@@ -7852,6 +7865,19 @@ function sdcReady(go) {
   sdcLoad().then(function(){ if (SDC_DATA) { sdcMsg(''); go(); } else sdcMsg('Data ' + sdcName() + ' gagal dimuat: ' + SDC_ERR); });
 }
 
+function sdcTrendHTML(k) {
+  var T = k.tr; if (!T) return '';
+  var N = T.v.length, X = function(i){ return (i + 0.5) / N * 240; }, Y = function(v){ return 10 + (1 - (v - T.lo) / (T.hi - T.lo)) * 76; };
+  var last = -1; T.v.forEach(function(v, i){ if (v != null) last = i; });
+  var segs = [], seg = []; T.v.concat([null]).forEach(function(v, i){ if (v != null) seg.push([X(i), Y(v)]); else if (seg.length) { segs.push(seg); seg = []; } });
+  var svg = segs.filter(function(g){ return g.length > 1; }).map(function(g){ var p = g.map(function(q){ return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+    return '<polygon points="' + g[0][0] + ',100 ' + p + ' ' + g[g.length - 1][0] + ',100" fill="#' + k.col + '" fill-opacity=".1"/><polyline points="' + p + '" fill="none" stroke="#' + k.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'; }).join('');
+  var sk = 'Skala ' + sdcF(T.lo, T.u ? 0 : 1) + '–' + sdcF(T.hi, T.u ? 0 : 1) + T.u, g = 'grid-template-columns:repeat(' + N + ',1fr)';
+  return '<div class="fy"><div class="fyh"><b>Trend ' + T.y + '</b><span class="fyt" data-d="' + sk + '">' + sk + '</span></div><div class="fyp"><svg viewBox="0 0 240 100" preserveAspectRatio="none">' + svg + '</svg>'
+    + (last >= 0 ? '<i style="left:' + ((last + 0.5) / N * 100).toFixed(2) + '%;top:' + Y(T.v[last]).toFixed(1) + '%;background:#' + k.col + '"></i>' : '')
+    + '<div class="fyx hit" style="' + g + '">' + T.v.map(function(v, i){ return '<span data-t="' + T.m[i] + ': ' + (v == null ? '—' : sdcF(v, T.dec) + T.u) + '" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>'; }).join('') + '</div></div>'
+    + '<div class="fyx" style="' + g + '">' + T.m.map(function(m, i){ return '<span' + (i === N - 1 ? ' class="on"' : '') + '>' + m + '</span>'; }).join('') + '</div></div>';
+}
 function sdcSlidesHTML(S) {
   var cls = function(d, neu){ return neu ? 'nt' : d.up ? 'up' : 'dn'; };
   var tbl = function(cols){ return '<table><tr><th>SITE</th>' + cols.map(function(c){ return '<th>' + c[1] + '</th>'; }).join('') + '</tr>' + S.body.map(function(r){ return '<tr' + (r.tot ? ' class="tot"' : '') + '><td>' + r.name + '</td>' + cols.map(function(k){ var x = sdcCell(S, r, k); return '<td><b>' + x.v + '</b>' + (x.d ? '<i class="' + cls(x.d, k[4]) + '">' + x.d.t + '</i>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; };
@@ -7859,8 +7885,8 @@ function sdcSlidesHTML(S) {
   var mx = Math.max.apply(null, S.rows.map(function(r){ return r.c.trip; }));
   var bars = S.rows.slice().sort(function(x, z){ return z.c.ext - x.c.ext; }).map(function(r){ var c = r.c; return '<div class="bar"><span>' + r.name + '</span><div class="tr" style="width:' + (c.trip / mx * 100) + '%"><div style="width:' + (100 - c.ext) + '%;background:#166534;color:#fff">' + (c.ti || '') + '</div><div style="width:' + c.ext + '%;background:#fdba74;color:#431407">' + (c.te || '') + '</div></div><b>' + sdcF(c.ext) + '%</b></div>'; }).join('');
   return ['<div class="s cov"><div class="cap">TRANSPORT OPERATIONS PERFORMANCE</div><div class="big">' + S.title + '</div><div class="mid">' + S.per + '</div><div class="sm">' + S.sub + '</div></div>',
-    '<div class="s">' + head((S.perPrev ? S.perPrev + ' <span style="font-weight:400">vs</span> ' : '') + S.per)
-      + '<div class="ks6">' + S.cards.map(function(k){ return '<div class="k" style="border-color:#' + k.col + '55;background:#' + k.bg + '"><div class="kl"><span style="background:#' + k.col + '"></span>' + k.l + '</div><div class="kv">' + k.v + '</div><div class="ks">' + (k.d ? '<span class="' + cls(k.d, k.neu) + '">' + k.d.t + ' vs ' + S.prv + '</span>' : '') + (k.d && k.x ? ' · ' : '') + k.x + '</div></div>'; }).join('') + '</div>'
+    '<div class="s' + (S.body.length > 7 ? ' dense' : '') + '">' + head((S.perPrev ? S.perPrev + ' <span style="font-weight:400">vs</span> ' : '') + S.per)
+      + '<div class="ks6">' + S.cards.map(function(k){ return '<div class="k" style="border-color:#' + k.col + '55;background:#' + k.bg + '"><div class="kl"><span style="background:#' + k.col + '"></span>' + k.l + '</div><div class="kv">' + k.v + '</div><div class="ks">' + (k.d ? '<span class="' + cls(k.d, k.neu) + '">' + k.d.t + ' vs ' + S.prv + '</span>' : '') + (k.d && k.x ? ' · ' : '') + k.x + '</div>' + sdcTrendHTML(k) + '</div>'; }).join('') + '</div>'
       + '<div class="g"><div class="b"><h4>DEMAND &amp; TRIP</h4>' + tbl(S.t1) + '</div><div class="b"><h4>PRODUKTIVITAS</h4>' + tbl(S.t2) + '</div></div>'
       + '<div class="n"><div class="in"><h5>💡 Insight</h5><ul>' + S.insight.map(function(i){ return '<li><b>' + i[0] + '</b> ' + i[1] + '</li>'; }).join('') + '</ul></div><div class="ac"><h5>🎯 Action Plan</h5><div class="ed" contenteditable="true" spellcheck="false"></div></div></div><div class="ft">' + S.note + '</div></div>',
     '<div class="s">' + head(S.per) + '<div class="hl">' + S.head + '</div><div class="g" style="flex:1;min-height:0"><div class="b"><h4>TRIP INTERNAL VS EXTERNAL PER SITE</h4><div style="padding:8px 0">' + bars + '</div><div style="padding:2px 18px;font-size:12px;font-weight:600"><span style="color:#166534">■</span> Internal &nbsp; <span style="color:#fdba74">■</span> External &nbsp; <span class="nt">angka kanan = % external</span></div></div>'
@@ -7873,7 +7899,9 @@ var SDC_SLIDE_CSS = '*{box-sizing:border-box;margin:0}body{font-family:Inter,san
   + '.ks6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.k{border:1.5px solid;border-radius:10px;padding:10px 12px;text-align:center}.kl{font-size:11px;font-weight:700;display:flex;align-items:center;gap:7px}.kl span{width:12px;height:12px;border-radius:50%}.kv{font-size:25px;font-weight:800;margin:5px 0 3px}.ks{font-size:11px;font-weight:600;color:#475569;min-height:14px}'
   + '.up{color:#15803d}.dn{color:#dc2626}.nt{color:#475569}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.b{border-radius:10px;border:1px solid #dbe3ec;background:#fff;overflow:hidden}.b h4{background:#0f2143;color:#fff;font-size:12px;letter-spacing:.5px;padding:8px 14px}'
   + 'table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#33496b;color:#fff;font-size:10px;padding:5px 4px;font-weight:700}td{text-align:center;padding:7.4px 4px;border-bottom:1px solid #eef2f7}td:first-child,th:first-child{text-align:left;padding-left:14px;font-weight:600}table.c td{padding-top:5.4px;padding-bottom:5.4px}tr:nth-child(odd) td{background:#f3f7fc}tr.tot td{background:#dff5ee;font-weight:800;border-top:2px solid #2dd4bf}td i{font-style:normal;font-size:10px;font-weight:600;margin-left:4px}'
-  + '.n{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1;min-height:0}.n>div{border-radius:10px;padding:10px 18px;font-size:12.5px;line-height:1.5}.in{background:#fff;border:1px solid #dbe3ec;border-left:6px solid #f59e0b}.ac{background:#fefce8;border:1px dashed #facc15;display:flex;flex-direction:column}.ed{flex:1;outline:none;white-space:pre-wrap}.n h5{font-size:14px;margin-bottom:4px}.n ul{padding-left:4px}.n li{margin-left:14px}.ft{font-size:10.5px;color:#64748b;max-width:1110px}'
+  + '.fy{margin-top:3px}.fyh{display:flex;justify-content:space-between;font-size:9.5px;line-height:12px;color:#475569;font-weight:600}.fyp{position:relative;height:38px;margin-top:2px;border-bottom:1px solid #cbd5e1}.fyp svg{position:absolute;inset:0;width:100%;height:100%;display:block}.fyp>i{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1.5px #fff}.fyx{display:grid;text-align:center;font-size:9px;line-height:12px;color:#64748b}.fyx .on{font-weight:800;color:#0f2143}.fyx.hit{position:absolute;inset:0}'
+  + '.s.dense{gap:8px;padding-top:16px;padding-bottom:16px}.s.dense td{padding-top:5.2px;padding-bottom:5.2px}.s.dense .k{padding:7px 12px 5px}.s.dense .kv{margin:2px 0 1px}.s.dense .n>div{padding-top:7px;padding-bottom:5px}'
+  + '.n{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1;min-height:0}.n>div{border-radius:10px;padding:10px 18px;font-size:12.5px;line-height:1.5}.in{background:#fff;border:1px solid #dbe3ec;border-left:6px solid #f59e0b}.ac{background:#fefce8;border:1px dashed #facc15;display:flex;flex-direction:column}.ed{flex:1;outline:none;white-space:pre-wrap}.n h5{font-size:14px;margin-bottom:4px}.n ul{padding-left:4px}.n li{margin-left:14px}.ft{font-size:10.5px;color:#64748b;max-width:1040px}'
   + '.cov.on{align-items:center;justify-content:center;text-align:center;gap:10px}.cap{font-size:12px;letter-spacing:2px;font-weight:700;color:#64748b}.big{font-size:42px;font-weight:800}.mid{font-size:18px;color:#475569}.sm{font-size:13px;color:#64748b}'
   + '.hl{font-size:25px;font-weight:800;line-height:1.25}.bar{display:grid;grid-template-columns:78px 1fr 48px;align-items:center;gap:10px;font-size:13px;font-weight:600;padding:10px 18px}.tr{display:flex;height:36px;border-radius:5px;overflow:hidden;font-size:11.5px;font-weight:700}.tr div{display:flex;align-items:center;justify-content:center}'
   + '#nav{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;align-items:center;background:#64748bcc;color:#fff;border-radius:18px;padding:4px 10px;font-size:12px;font-weight:700}#nav button{border:0;border-radius:6px;padding:4px 10px;cursor:pointer}';
@@ -7884,7 +7912,8 @@ function sdcPresent() {
     var w = window.open('', '_blank'); if (!w) { sdcMsg('Popup diblokir browser. Izinkan popup untuk halaman ini, lalu coba lagi.'); return; }
     var js = 'var i=0,s=document.querySelectorAll(".s");function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(e,k){e.classList.toggle("on",k===i)});document.getElementById("pg").textContent=(i+1)+"/"+s.length}'
       + 'function fit(){var k=Math.min(innerWidth/1366,innerHeight/768);document.getElementById("st").style.transform="scale("+k+") translate(-50%,-50%)"}'
-      + 'onresize=fit;onkeydown=function(e){if(e.target.isContentEditable)return;if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")go(i+1);if(e.key==="ArrowLeft"||e.key==="PageUp")go(i-1);if(e.key==="Escape"&&!fsBusy())window.close()};fit();go(0);' + PRS_FS_JS;
+      + 'onresize=fit;onkeydown=function(e){if(e.target.isContentEditable)return;if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")go(i+1);if(e.key==="ArrowLeft"||e.key==="PageUp")go(i-1);if(e.key==="Escape"&&!fsBusy())window.close()};fit();go(0);' + PRS_FS_JS
+      + 'function fyTip(e,on){var t=e.closest(".fy").querySelector(".fyt");t.textContent=e.getAttribute("data-t");if(!on)t.textContent=t.getAttribute("data-d")}';
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + S.title + ' · ' + S.per + '</title><style>' + SDC_SLIDE_CSS + '</style></head><body><div id="st">' + sdcSlidesHTML(S).join('') + '</div><div id="nav"><button onclick="go(i-1)">◀</button><span id="pg"></span><button onclick="go(i+1)">▶</button><button id="fsbtn" onclick="fsToggle()" title="Layar penuh (F)">⛶ Full Screen</button><button onclick="window.close()">✕ Tutup</button></div><script>' + js + '<\/script><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"></body></html>');
     w.document.close();
   });
@@ -7913,14 +7942,16 @@ function sdcPPT() {
 
       var s2 = base((S.perPrev ? S.perPrev + ' vs ' : '') + S.per);
       S.cards.forEach(function(k, i) {
-        var w = 2.0, x = 0.4 + i * 2.107; box(s2, x, 0.85, w, 1.0, k.bg, k.col); T(s2, k.l, x + 0.1, 0.89, w - 0.2, 0.22, { fontSize:9, bold:true }); T(s2, k.v, x, 1.12, w, 0.42, { fontSize:21, bold:true, align:'center' });
+        var w = 2.0, x = 0.4 + i * 2.107; box(s2, x, 0.85, w, 1.62, k.bg, k.col); T(s2, k.l, x + 0.1, 0.89, w - 0.2, 0.22, { fontSize:9, bold:true }); T(s2, k.v, x, 1.12, w, 0.42, { fontSize:21, bold:true, align:'center' });
         var run = []; if (k.d) run.push({ text:k.d.t + ' vs ' + S.prv, options:{ color:col(k.d, k.neu) } }); if (k.x) run.push({ text:(k.d ? ' · ' : '') + k.x, options:{ color:'475569' } });
         if (run.length) T(s2, run, x, 1.56, w, 0.22, { fontSize:8, bold:true, align:'center' });
+        if (k.tr) s2.addChart('line', [{ name:k.l, labels:k.tr.m, values:k.tr.v }], { x:x + 0.04, y:1.78, w:w - 0.08, h:0.68, chartColors:[k.col], lineSize:1.75, lineDataSymbol:'circle', lineDataSymbolSize:4, displayBlanksAs:'gap',
+          valAxisHidden:true, valAxisMinVal:k.tr.lo, valAxisMaxVal:k.tr.hi, valGridLine:{ style:'none' }, catGridLine:{ style:'none' }, catAxisLabelFontSize:7, catAxisLabelFontFace:F, catAxisLabelColor:gr, showLegend:false, showTitle:false });
       });
-      var rh = S.body.length > 5 ? 0.29 : 0.4;
-      table(s2, 'DEMAND & TRIP', 0.4, 2.0, 6.2, [1.1].concat(S.t1.map(function(){ return 5.1 / S.t1.length; })), kt(S.t1), rh);
-      table(s2, 'PRODUKTIVITAS', 6.75, 2.0, 6.185, S.t2.length === 6 ? [1.0, 0.8, 0.95, 0.85, 0.8, 0.8, 0.985] : [1.185].concat(S.t2.map(function(){ return 5 / S.t2.length; })), kt(S.t2), rh);
-      var y0 = 2.45 + rh * (S.body.length + 1), hh = 6.95 - y0;
+      var rh = S.body.length > 5 ? 0.245 : 0.36;
+      table(s2, 'DEMAND & TRIP', 0.4, 2.6, 6.2, [1.1].concat(S.t1.map(function(){ return 5.1 / S.t1.length; })), kt(S.t1), rh);
+      table(s2, 'PRODUKTIVITAS', 6.75, 2.6, 6.185, S.t2.length === 6 ? [1.0, 0.8, 0.95, 0.85, 0.8, 0.8, 0.985] : [1.185].concat(S.t2.map(function(){ return 5 / S.t2.length; })), kt(S.t2), rh);
+      var y0 = 3.02 + rh * (S.body.length + 1), hh = 6.95 - y0;
       box(s2, 0.4, y0, 6.2, hh, 'FFFFFF', 'DBE3EC'); box(s2, 0.4, y0, 0.06, hh, 'F59E0B'); T(s2, 'Insight', 0.6, y0 + 0.05, 5.8, 0.24, { fontSize:12, bold:true });
       var runs = []; S.insight.forEach(function(i){ runs.push({ text:i[0] + ' ', options:{ bold:true, bullet:{ indent:9 } } }, { text:i[1], options:{ breakLine:true } }); });
       if (runs.length) T(s2, runs, 0.6, y0 + 0.3, 5.9, hh - 0.35, { fontSize:9, valign:'top' });
