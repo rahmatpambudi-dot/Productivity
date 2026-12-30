@@ -584,7 +584,7 @@ function getSiteFiles(site) {
 var SITE_CACHE = {};
 // Versi data = waktu build. Browser boleh cache file data (~40 MB) sampai build berikutnya,
 // jadi buka ulang dashboard gak download ulang semua. Tombol Refresh tetap paksa ambil terbaru.
-var DATA_VER = '30 Dec 2026 13:43 WIB';
+var DATA_VER = '30 Dec 2026 13:49 WIB';
 var FORCE_FRESH = false;
 function dataVer() {
   if (FORCE_FRESH || DATA_VER.indexOf('{{') === 0) return String(Date.now());
@@ -6742,14 +6742,17 @@ function openPresentation() {
           +'<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
       }).join('');
       var tgtTxt = target!=null ? 'Target '+(dec===1?target:target.toFixed(dec))+unit : (fixLo!=null ? 'Skala '+Math.floor(lo)+'–'+Math.ceil(hi)+unit : '');
+      // Bulan aktif belum sebulan penuh → titik bolong + tanggalnya di bawah label (mis. D / 1–15)
+      var cIdx = +curMo.slice(5,7)-1, part = rangeLbl(curMo, false).slice(moNames[cIdx].length).trim();
       var dots = '', hits = '', axis = '';
       vals.forEach(function(v,i){
         var miss = v!=null && target!=null && v < target, single = v!=null && (i===0||vals[i-1]==null) && (i===11||vals[i+1]==null);
-        if(v!=null && (miss || i===last || single)) dots += '<i class="prs-fy-dot'+(i===last?' last':'')+'" style="left:'+((i+0.5)/12*100).toFixed(2)+'%;top:'+y(v).toFixed(1)+'%;background:'+(miss?'#b91c1c':color)+'"></i>';
-        hits += '<span data-t="'+(v!=null?moNames[i]+': '+fmt(v):moNames[i]+': —')+'" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>';
-        axis += '<span'+(i===last?' class="on"':'')+'>'+moNames[i].charAt(0)+'</span>';
+        if(v!=null && (miss || i===last || single)) dots += '<i class="prs-fy-dot'+(i===last?' last':'')+'" style="left:'+((i+0.5)/12*100).toFixed(2)+'%;top:'+y(v).toFixed(1)+'%;'+(part && i===cIdx ? 'background:#fff;border:2.5px solid ' : 'background:')+(miss?'#b91c1c':color)+'"></i>';
+        var mL = moNames[i]+(part && i===cIdx ? ' '+part : '');
+        hits += '<span data-t="'+mL+': '+(v!=null?fmt(v):'—')+'" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>';
+        axis += '<span'+(i===last?' class="on"':'')+'>'+moNames[i].charAt(0)+(part && i===cIdx ? '<em>'+part+'</em>' : '')+'</span>';
       });
-      return '<div class="prs-fy"><div class="prs-fy-h"><b>Trend FY '+curMo.slice(0,4)+'</b><span class="prs-fy-t" data-d="'+tgtTxt+'">'+tgtTxt+'</span></div>'
+      return '<div class="prs-fy'+(part?' part':'')+'"><div class="prs-fy-h"><b>Trend FY '+curMo.slice(0,4)+'</b><span class="prs-fy-t" data-d="'+tgtTxt+'">'+tgtTxt+'</span></div>'
         +'<div class="prs-fy-p"><svg viewBox="0 0 240 100" preserveAspectRatio="none">'+svg+'</svg>'
         +(target!=null?'<div class="prs-fy-tg" style="top:'+y(target).toFixed(1)+'%"></div>':'')+dots+'<div class="prs-fy-x hit">'+hits+'</div></div>'
         +'<div class="prs-fy-x">'+axis+'</div></div>';
@@ -7179,7 +7182,7 @@ function openPresentation() {
     var headerHTML = '<div class="prs-head">'
       +'<div class="prs-site-label">'+siteName+'</div>'
       +'<div class="prs-per"><div class="prs-per-cap">Periode</div>'
-      +'<div class="prs-mom-label">'+(mnPrev?mnPrev+' <span>vs</span> '+mnCur:mnCur)+'</div></div>'
+      +'<div class="prs-mom-label">'+(rlPrev?rlPrev+' <span>vs</span> '+rlCur:rlCur)+'</div></div>'
       +'</div>';
 
     var SEC_IC = {
@@ -7321,6 +7324,7 @@ function openPresentation() {
     +'.prs-s1.prs-dense .prs-fy-h{font-size:12px;line-height:14px}'
     +'.prs-s1.prs-dense .prs-fy-p{height:42px}'
     +'.prs-s1.prs-dense .prs-fy-x{line-height:13px}'
+    +'.prs-s1 .prs-fy-dot{box-sizing:border-box}.prs-s1 .prs-fy.part .prs-fy-p{height:58px}.prs-s1.prs-dense .prs-fy.part .prs-fy-p{height:31px}.prs-s1 .prs-fy-x .on{min-width:0;white-space:nowrap}.prs-s1 .prs-fy-x em{display:block;font-style:normal;font-size:10px;line-height:11px;margin:0 -12px}'
     +'.prs-s1:not(.prs-s2){height:calc(100% + 32px);margin:-16px 0}'
     +'.prs-s1:not(.prs-s2):not(.prs-dense){gap:12px}'
     +'.prs-s1:not(.prs-dense) .prs-kpi{padding:12px 18px;gap:6px}'
@@ -7851,12 +7855,14 @@ function sdcSlideData() {
   while (tr.length > 1 && !tr[0].z.any) tr.shift();
   // Skala tetap (sama Timur & Barat), melebar hanya kalau ada nilai di luar batas
   var SC = { ritase:[1, 1.6, 0.2], utl:[75, 100, 5], avl:[85, 100, 5], mpp:[85, 100, 5], olf:[60, 100, 10], h1:[30, 100, 10], ext:[0, 50, 10] };
+  // Pilihan di date picker belum sebulan penuh → bulan aktif ditandai (titik bolong + tanggal)
+  var pEnd = R.end.slice(0,7) > mon ? dim(mon) : +R.end.slice(8), d1 = +start.slice(8), part = d1 === 1 && pEnd >= dim(mon) ? '' : d1 === +end.slice(8) ? '' + d1 : d1 + '–' + (+end.slice(8));
   S.cards.forEach(function(k) {
     var rk = C.rep && (k.key === 'avl' || k.key === 'mpp');   // jangan campur angka reporting dgn estimasi LC di satu garis
     var vals = tr.map(function(o){ return o.z.any && (!rk || o.z.rep) && o.z[k.key] != null && !isNaN(o.z[k.key]) ? o.z[k.key] : null; }), nn = vals.filter(function(v){ return v != null; }), sc = SC[k.key];
     if (!nn.length) return;
     var lo = Math.min(sc[0], Math.floor(Math.min.apply(null, nn) / sc[2]) * sc[2]), hi = Math.max(sc[1], Math.ceil(Math.max.apply(null, nn) / sc[2] - 1e-9) * sc[2]);
-    k.tr = { v:vals, m:tr.map(function(o){ return ml[+o.m.slice(5) - 1]; }), lo:lo, hi:hi, dec:k.dec, u:k.key === 'ritase' ? '' : '%', y:mon.slice(0,4) };
+    k.tr = { v:vals, m:tr.map(function(o){ return ml[+o.m.slice(5) - 1]; }), lo:lo, hi:hi, dec:k.dec, u:k.key === 'ritase' ? '' : '%', y:mon.slice(0,4), part:part };
   });
   if (tr.length > 1) S.note += ' Trend: bulan sebelumnya = sebulan penuh.';
   // [key, judul, desimal, satuan, netral]
@@ -7886,10 +7892,10 @@ function sdcTrendHTML(k) {
   var svg = segs.filter(function(g){ return g.length > 1; }).map(function(g){ var p = g.map(function(q){ return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
     return '<polygon points="' + g[0][0] + ',100 ' + p + ' ' + g[g.length - 1][0] + ',100" fill="#' + k.col + '" fill-opacity=".1"/><polyline points="' + p + '" fill="none" stroke="#' + k.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'; }).join('');
   var sk = 'Skala ' + sdcF(T.lo, T.u ? 0 : 1) + '–' + sdcF(T.hi, T.u ? 0 : 1) + T.u, g = 'grid-template-columns:repeat(' + N + ',1fr)';
-  return '<div class="fy"><div class="fyh"><b>Trend ' + T.y + '</b><span class="fyt" data-d="' + sk + '">' + sk + '</span></div><div class="fyp"><svg viewBox="0 0 240 100" preserveAspectRatio="none">' + svg + '</svg>'
-    + (last >= 0 ? '<i style="left:' + ((last + 0.5) / N * 100).toFixed(2) + '%;top:' + Y(T.v[last]).toFixed(1) + '%;background:#' + k.col + '"></i>' : '')
-    + '<div class="fyx hit" style="' + g + '">' + T.v.map(function(v, i){ return '<span data-t="' + T.m[i] + ': ' + (v == null ? '—' : sdcF(v, T.dec) + T.u) + '" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>'; }).join('') + '</div></div>'
-    + '<div class="fyx" style="' + g + '">' + T.m.map(function(m, i){ return '<span' + (i === N - 1 ? ' class="on"' : '') + '>' + m + '</span>'; }).join('') + '</div></div>';
+  return '<div class="fy' + (T.part ? ' part' : '') + '"><div class="fyh"><b>Trend ' + T.y + '</b><span class="fyt" data-d="' + sk + '">' + sk + '</span></div><div class="fyp"><svg viewBox="0 0 240 100" preserveAspectRatio="none">' + svg + '</svg>'
+    + (last >= 0 ? '<i style="left:' + ((last + 0.5) / N * 100).toFixed(2) + '%;top:' + Y(T.v[last]).toFixed(1) + '%;' + (T.part && last === N - 1 ? 'background:#fff;border:2px solid #' : 'background:#') + k.col + '"></i>' : '')
+    + '<div class="fyx hit" style="' + g + '">' + T.v.map(function(v, i){ return '<span data-t="' + T.m[i] + (T.part && i === N - 1 ? ' ' + T.part : '') + ': ' + (v == null ? '—' : sdcF(v, T.dec) + T.u) + '" onmouseenter="fyTip(this,1)" onmouseleave="fyTip(this,0)"></span>'; }).join('') + '</div></div>'
+    + '<div class="fyx" style="' + g + '">' + T.m.map(function(m, i){ return '<span' + (i === N - 1 ? ' class="on"' : '') + '>' + m + (T.part && i === N - 1 ? '<em>' + T.part + '</em>' : '') + '</span>'; }).join('') + '</div></div>';
 }
 function sdcSlidesHTML(S) {
   var cls = function(d, neu){ return neu ? 'nt' : d.up ? 'up' : 'dn'; };
@@ -7912,7 +7918,7 @@ var SDC_SLIDE_CSS = '*{box-sizing:border-box;margin:0}body{font-family:Inter,san
   + '.ks6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.k{border:1.5px solid;border-radius:10px;padding:10px 12px;text-align:center}.kl{font-size:11px;font-weight:700;display:flex;align-items:center;gap:7px}.kl span{width:12px;height:12px;border-radius:50%}.kv{font-size:25px;font-weight:800;margin:5px 0 3px}.ks{font-size:11px;font-weight:600;color:#475569;min-height:14px}'
   + '.up{color:#15803d}.dn{color:#dc2626}.nt{color:#475569}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.b{border-radius:10px;border:1px solid #dbe3ec;background:#fff;overflow:hidden}.b h4{background:#0f2143;color:#fff;font-size:12px;letter-spacing:.5px;padding:8px 14px}'
   + 'table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#33496b;color:#fff;font-size:10px;padding:5px 4px;font-weight:700}td{text-align:center;padding:7.4px 4px;border-bottom:1px solid #eef2f7}td:first-child,th:first-child{text-align:left;padding-left:14px;font-weight:600}table.c td{padding-top:5.4px;padding-bottom:5.4px}tr:nth-child(odd) td{background:#f3f7fc}tr.tot td{background:#dff5ee;font-weight:800;border-top:2px solid #2dd4bf}td i{font-style:normal;font-size:10px;font-weight:600;margin-left:4px}'
-  + '.fy{margin-top:3px}.fyh{display:flex;justify-content:space-between;font-size:9.5px;line-height:12px;color:#475569;font-weight:600}.fyp{position:relative;height:38px;margin-top:2px;border-bottom:1px solid #cbd5e1}.fyp svg{position:absolute;inset:0;width:100%;height:100%;display:block}.fyp>i{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1.5px #fff}.fyx{display:grid;text-align:center;font-size:9px;line-height:12px;color:#64748b}.fyx .on{font-weight:800;color:#0f2143}.fyx.hit{position:absolute;inset:0}'
+  + '.fy{margin-top:3px}.fyh{display:flex;justify-content:space-between;font-size:9.5px;line-height:12px;color:#475569;font-weight:600}.fyp{position:relative;height:38px;margin-top:2px;border-bottom:1px solid #cbd5e1}.fyp svg{position:absolute;inset:0;width:100%;height:100%;display:block}.fyp>i{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1.5px #fff}.fyx{display:grid;text-align:center;font-size:9px;line-height:12px;color:#64748b}.fyx .on{font-weight:800;color:#0f2143;white-space:nowrap}.fyp>i{box-sizing:border-box}.fy.part .fyp{height:28px}.fyx em{display:block;font-style:normal;font-size:8.5px;line-height:10px;margin:0 -10px}.fyx.hit{position:absolute;inset:0}'
   + '.s.dense{gap:8px;padding-top:16px;padding-bottom:16px}.s.dense td{padding-top:5.2px;padding-bottom:5.2px}.s.dense .k{padding:7px 12px 5px}.s.dense .kv{margin:2px 0 1px}.s.dense .n>div{padding-top:7px;padding-bottom:5px}'
   + '.n{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1;min-height:0}.n>div{border-radius:10px;padding:10px 18px;font-size:12.5px;line-height:1.5}.in{background:#fff;border:1px solid #dbe3ec;border-left:6px solid #f59e0b}.ac{background:#fefce8;border:1px dashed #facc15;display:flex;flex-direction:column}.ed{flex:1;outline:none;white-space:pre-wrap}.n h5{font-size:14px;margin-bottom:4px}.n ul{padding-left:4px}.n li{margin-left:14px}.ft{font-size:10.5px;color:#64748b;max-width:1040px}'
   + '.cov.on{align-items:center;justify-content:center;text-align:center;gap:10px}.cap{font-size:12px;letter-spacing:2px;font-weight:700;color:#64748b}.big{font-size:42px;font-weight:800}.mid{font-size:18px;color:#475569}.sm{font-size:13px;color:#64748b}'
@@ -7958,7 +7964,7 @@ function sdcPPT() {
         var w = 2.0, x = 0.4 + i * 2.107; box(s2, x, 0.85, w, 1.62, k.bg, k.col); T(s2, k.l, x + 0.1, 0.89, w - 0.2, 0.22, { fontSize:9, bold:true }); T(s2, k.v, x, 1.12, w, 0.42, { fontSize:21, bold:true, align:'center' });
         var run = []; if (k.d) run.push({ text:k.d.t + ' vs ' + S.prv, options:{ color:col(k.d, k.neu) } }); if (k.x) run.push({ text:(k.d ? ' · ' : '') + k.x, options:{ color:'475569' } });
         if (run.length) T(s2, run, x, 1.56, w, 0.22, { fontSize:8, bold:true, align:'center' });
-        if (k.tr) s2.addChart('line', [{ name:k.l, labels:k.tr.m, values:k.tr.v }], { x:x + 0.04, y:1.78, w:w - 0.08, h:0.68, chartColors:[k.col], lineSize:1.75, lineDataSymbol:'circle', lineDataSymbolSize:4, displayBlanksAs:'gap',
+        if (k.tr) s2.addChart('line', [{ name:k.l, labels:k.tr.m.map(function(m, i){ return k.tr.part && i === k.tr.m.length - 1 ? m + ' ' + k.tr.part : m; }), values:k.tr.v }], { x:x + 0.04, y:1.78, w:w - 0.08, h:0.68, chartColors:[k.col], lineSize:1.75, lineDataSymbol:'circle', lineDataSymbolSize:4, displayBlanksAs:'gap',
           valAxisHidden:true, valAxisMinVal:k.tr.lo, valAxisMaxVal:k.tr.hi, valGridLine:{ style:'none' }, catGridLine:{ style:'none' }, catAxisLabelFontSize:7, catAxisLabelFontFace:F, catAxisLabelColor:gr, showLegend:false, showTitle:false });
       });
       var rh = S.body.length > 5 ? 0.245 : 0.36;
