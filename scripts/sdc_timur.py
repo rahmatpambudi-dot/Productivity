@@ -21,6 +21,9 @@ Aturan (disepakati Des 2026):
 - Avl & Driver Utilization (mulai Okt 2026) dari Google Sheet "Reporting Transport Barat & Timur", baris JENIS DELIVERY = H-1 (realisasi):
   Avl = AVB ARMADA / ASET ARMADA. Driver Utl = KEHADIRAN MP ACTUAL / PLAN KEHADIRAN (sama dgn NDC/RDC). Tidak di-cap 100%.
   Rumus basis LC di atas hanya dipakai kalau periode / sheet reporting-nya tidak ada.
+- Type "Internal HP" (HP = hanya proses) bukan trip: LC-nya tidak dihitung sama sekali (trip, DO, OLF, SLA).
+- Timur: tab site (dari "Master (Site ) SDC") sejak 30-31 Des 2026 hanya berisi Internal. LC External Okt dst. diambil dari
+  tab "DUPLIKATE" (EXTERNAL_TAB) untuk bulan yg ada di tab site; LC yg sudah ada di tab site tidak ditimpa.
 - LC dobel di sheet di-dedupe per (site, LC). Data ditampilkan s/d H-1.
 """
 import datetime, json, os, re
@@ -29,6 +32,7 @@ from collections import defaultdict
 SDC_SPREADSHEET_ID = "16I9vZ1JXH2tcP095xEcWjxdfMZnoiTFJk_7cxsAWRmM"
 BACKUP_TAB = "Backup < October"
 SOKEN_TAB  = "SOKEN SDC"
+EXTERNAL_TAB = "DUPLIKATE"
 DATA_START = datetime.date(2026, 5, 1)
 MPP_START  = datetime.date(2026, 10, 1)   # roster SOKEN = snapshot terkini, tdk berlaku mundur jauh
 LONG_IDLE  = 5
@@ -104,6 +108,11 @@ def txt(v):
 def norm_nopol(v): return re.sub(r"[^A-Z0-9]", "", txt(v).upper())
 
 
+def is_process_only(v):
+    """Type 'Internal HP' / 'Internal Hp' = hanya proses di sistem, tidak ada pengiriman."""
+    return "HP" in txt(v).upper().split()
+
+
 def delivery_type(carrier):
     c = txt(carrier).upper()
     if "CUST" in c: return "customer"
@@ -156,7 +165,7 @@ def barat_type(r):
 
 
 TIMUR = {"sites": SITES, "start": DATA_START, "mpp_start": MPP_START, "type": lambda r: delivery_type(r["carrier"]),
-         "backup": BACKUP_TAB, "by_code": False, "lc_first": False, "cin_min": 0, "min_run": 1, "alok": None}
+         "backup": BACKUP_TAB, "external": EXTERNAL_TAB, "by_code": False, "lc_first": False, "cin_min": 0, "min_run": 1, "alok": None}
 
 BARAT_SPREADSHEET_ID = "1ROYvCgg55dxg4UYz3a3Y_AUIGy0lHQaZuthwwQLjSM4"
 CIN_MIN = 0.2
@@ -258,6 +267,10 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
     for r in read_tab(tabs.get(cfg["backup"]) or []):
         k = CODE2SITE.get(txt(r["site"]).upper())
         if k: backup[k].append(r)
+    extra = defaultdict(list)
+    for r in read_tab(tabs.get(cfg.get("external")) or []):
+        k = CODE2SITE.get(txt(r["site"]).upper())
+        if k and txt(r["type"]).upper().startswith("EXT"): extra[k].append(r)
     live_by = {k: read_tab(tabs.get(t) or [], cfg["lc_first"]) for k, t, _, _ in SITES}
     if cfg["by_code"]:
         pool = defaultdict(list)
@@ -271,11 +284,18 @@ def build_payload(tabs, soken_values, master_months, master_windows, today, time
         live = live_by[key]
         live_months = {r["date"].strftime("%Y-%m") for r in live}
         rows = [r for r in backup[key] if r["date"].strftime("%Y-%m") not in live_months] + live
-        rows = [r for r in rows if DATA_START <= r["date"] <= end]
+        have = {r["lc"] for r in live}
+        rows += [r for r in extra[key] if r["lc"] not in have and r["date"].strftime("%Y-%m") in live_months]
+        rows = [r for r in rows if DATA_START <= r["date"] <= end and not is_process_only(r["type"])]
         uniq = {}
         for r in rows: uniq[r["lc"]] = r          # baris terakhir menang
         by_site[key], dup[key] = list(uniq.values()), len(rows) - len(uniq)
         status_open[key] = sum(txt(r["status"]).upper() != "CHECKOUT" for r in uniq.values())
+    if cfg.get("external"):
+        lm = max((r["date"] for v in live_by.values() for r in v if r["date"] <= end), default=None)
+        xm = max((r["date"] for v in extra.values() for r in v if r["date"] <= end), default=None)
+        if lm and (xm is None or xm < lm - datetime.timedelta(days=2)):
+            print(f"  ! LC External di tab {cfg['external']} baru s/d {xm}, tab site sudah s/d {lm}: trip external kurang")
     if not any(by_site.values()): raise RuntimeError("SDC Timur: tidak ada baris data terbaca")
     all_max = max(r["date"] for v in by_site.values() for r in v)
     dates = [DATA_START + datetime.timedelta(days=i) for i in range((all_max - DATA_START).days + 1)]
@@ -478,6 +498,10 @@ def attach_report(payload, service, reg, now_wib):
 
 def fetch_payload(service, master_months, master_windows, now_wib, timestamp):
     names = [t for _, t, _, _ in SITES] + [BACKUP_TAB]
+    # tab External boleh tidak ada (nama diganti / dihapus): build tetap jalan, cuma tanpa External
+    titles = [x["properties"]["title"] for x in service.spreadsheets().get(
+        spreadsheetId=SDC_SPREADSHEET_ID, fields="sheets.properties.title").execute().get("sheets", [])]
+    if EXTERNAL_TAB in titles: names.append(EXTERNAL_TAB)
     res = service.spreadsheets().values().batchGet(
         spreadsheetId=SDC_SPREADSHEET_ID, ranges=[f"'{n}'!A:BP" for n in names] + [f"'{SOKEN_TAB}'!A:H"],
         valueRenderOption="UNFORMATTED_VALUE", dateTimeRenderOption="SERIAL_NUMBER").execute()["valueRanges"]
